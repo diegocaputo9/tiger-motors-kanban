@@ -153,19 +153,41 @@ function currentItem(action){
   return null;
 }
 async function command(action,config=null){
-  if(busy||!online||!state)return false;
+  if(busy||!online||!state||(celebrating&&/^complete/.test(action)))return false;
   if(pending){message('Resolve the previous action before sending another.');return false;}
   pending={p_room:room,p_key:key,p_action:action,p_request:crypto.randomUUID(),p_generation:state.generation,p_item:currentItem(action)||null,p_config:config};
   return await sendPending();
 }
+let celebrating=false;
+function celebrate(action){
+  // Confirmation for the operator: the server has registered the completion.
+  const spare=action==='completeSpare';
+  const overlay=document.createElement('div');overlay.className='done-overlay';overlay.setAttribute('role','status');
+  overlay.innerHTML='<div class="done-badge"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 34 L27 47 L51 19"/></svg></div>'+
+    '<p>'+(spare?'SPARE COMPLETED':'COMPLETED')+'<small>'+(spare?'Next spare is up':'Next Kanban card is up')+'</small></p>';
+  celebrating=true;document.body.append(overlay);
+  const work=document.querySelector('.station-work');
+  if(work){work.classList.remove('card-enter');void work.offsetWidth;work.classList.add('card-enter');}
+  const counter=document.querySelector('.done-counter');
+  if(counter){counter.classList.remove('bump');void counter.offsetWidth;counter.classList.add('bump');}
+  // The overlay also absorbs an accidental double tap until the next card is shown.
+  setTimeout(()=>{overlay.remove();celebrating=false;},1150);
+}
 async function sendPending(){
   busy=true;message();repaint();
-  try{const sent=Date.now();const data=await rpc('kanban_production_action',pending);pending=null;applySnapshot(data,sent);return true;}
+  let completed=null;
+  try{const sent=Date.now();const action=pending.p_action;const data=await rpc('kanban_production_action',pending);pending=null;applySnapshot(data,sent);
+    if(/^complete/.test(action))completed=action;
+    return true;}
   catch(e){
     if(e.uncertain){online=false;message('The action could not be confirmed. Reconnecting and checking the same request…');}
     else{pending=null;message(e.message);await refresh();}
     return false;
-  }finally{busy=false;repaint();}
+  }finally{
+    busy=false;repaint();
+    // After the final repaint, so the reveal animation runs on the card that stays.
+    if(completed&&document.body.classList.contains('station-screen'))celebrate(completed);
+  }
 }
 async function start(){
   if(starting||busy||!online||role!=='instructor')return;

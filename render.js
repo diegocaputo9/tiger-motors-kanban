@@ -17,6 +17,16 @@ const IMAGE_SIZE={
   '6':{A:[754,540],T:[754,464]},
   '1':{A:[582,409],T:[695,349]}
 };
+function stationDone(n){
+  if(Number.isInteger(state.stationDone))return state.stationDone;
+  if(n==='11')return state.completed||0;
+  if(n==='Spare')return state.spares.filter(x=>x.status==='done').length;
+  return state.kanbans.filter(k=>k.cell===(n==='6'?2:1)&&k.status==='done').length;
+}
+function doneCounter(n){
+  const count=stationDone(n),label=n==='Spare'?'Completed spares':'Completed models';
+  return '<div class="done-counter" role="status" aria-label="'+label+': '+count+'"><span>'+label+'</span><strong>'+String(count).padStart(2,'0')+'</strong></div>';
+}
 function workActions(action,enabled,remaining,label='Remaining in queue'){
   return '<footer class="work-actions"><p>'+label+': <strong>'+remaining+'</strong></p>'+
     btn(action==='completeSpare'?'COMPLETE SPARE / NEXT':'COMPLETE / NEXT',action+'()','primary huge next-action',!enabled)+
@@ -29,15 +39,15 @@ function station(n){
   if(o){
     const [width,height]=IMAGE_SIZE[n][o.model];
     work='<div class="station-work"><div class="build-details">'+
-      '<p class="muted">NEXT '+(n==='11'?'VEHICLE':'KANBAN')+'</p>'+
-      '<div class="build-model">MODEL '+o.model+'</div><h3 class="build-id">'+o.id+'</h3>'+
+      '<p class="muted">NEXT '+(n==='11'?'VEHICLE':'KANBAN')+' · <span class="card-id">'+o.id+'</span></p>'+
+      '<div class="build-model">MODEL '+o.model+'</div>'+doneCounter(n)+
       '<p class="build-option '+(n==='11'&&o.spare?'required':'')+'">'+
       (o.startup?'Initial Model T starter job':n==='11'&&o.spare?'SPARE TIRE REQUIRED':'Standard build')+'</p></div>'+
       '<figure class="build-preview"><img alt="Model '+o.model+' subassembly" src="'+MODELS[n][o.model]+
       '" width="'+width+'" height="'+height+'" decoding="async"></figure></div>';
   }else work='<div class="station-work empty-work"><div><h3>Ready for the next job</h3><p>'+
     (state.start===null?'Waiting for the instructor to start production':n==='11'?'Waiting for next scheduled batch':'Waiting for replenishment Kanban')+
-    '</p></div></div>';
+    '</p>'+(state.start===null?'':doneCounter(n))+'</div></div>';
   return '<section class="panel station-panel"><h2>Station '+n+' — '+name+'</h2>'+work+
     workActions('complete'+n,!!o,q.length)+'</section>';
 }
@@ -48,10 +58,10 @@ function heijunka(){
 function inventory(){return '<div class="panel"><h2>Supermarket inventory</h2><table><tr><th>Location</th><th>Model A</th><th>Model T</th></tr>'+['S1','S2'].map(s=>'<tr><td>'+s+'</td><td>'+state.inventory[s].A+'</td><td>'+state.inventory[s].T+'</td></tr>').join('')+'</table><p>Starting inventory: eight units per model in each supermarket (illustrative).</p></div>'}
 function spare(){
   const q=state.spares.find(x=>x.status==='open');
-  const work=q?'<div class="station-work"><div class="build-details"><p class="muted">NEXT SPARE TIRE</p><div class="build-model">SPARE TIRE</div>'+
-    '<h3 class="build-id">'+q.id+'</h3><p class="build-option">Model T option order</p></div>'+
+  const work=q?'<div class="station-work"><div class="build-details"><p class="muted">NEXT SPARE TIRE · <span class="card-id">'+q.id+'</span></p><div class="build-model">SPARE TIRE</div>'+
+    doneCounter('Spare')+'<p class="build-option">Model T option order</p></div>'+
     '<figure class="build-preview"><img alt="Spare tire with black tread, blue rim and orange center" src="assets/spare-tire.png" width="1254" height="1254" decoding="async"></figure></div>':
-    '<div class="station-work empty-work"><div><h3>Ready for the next spare</h3><p>Waiting for Model T option order</p></div></div>';
+    '<div class="station-work empty-work"><div><h3>Ready for the next spare</h3><p>Waiting for Model T option order</p>'+(state.start===null?'':doneCounter('Spare'))+'</div></div>';
   return '<section class="panel station-panel"><h2>Spare Tire Station</h2>'+work+
     workActions('completeSpare',!!q,state.spares.filter(x=>x.status==='open').length,'Pending spares')+'</section>';
 }

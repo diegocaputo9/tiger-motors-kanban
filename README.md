@@ -38,13 +38,21 @@ Normal station use needs no vertical or horizontal page scrolling. All clocks,
 the current task, queue count, and the large Next button remain visible. Repeated
 background checks leave unchanged station DOM and loaded images intact.
 
+Each operator screen shows a large **Completed models** counter (Spare Tire:
+**Completed spares**) for that station, including starter jobs; the card ID is
+shown small beside "Next Kanban". Station snapshots carry this as `stationDone`
+(`db/station-completed-count.sql`). After a confirmed completion the screen washes
+green with a check mark for about one second (taps are ignored meanwhile, which
+also absorbs accidental double taps), then the next card slides in. Reduced-motion
+and reduced-transparency settings get a simpler fade.
+
 ## Production and interruption
 
 - Default **40-minute** run: **30 orders, 20 Model T and 10 Model A**, with
   **TTATTA** repeated in each six-vehicle batch. Releases occur at minutes
   **0, 8, 16, 24 and 32** (480 seconds apart).
-- Optional **20-minute** run: **15 orders, 11 Model T and 4 Model A**, with
-  **TTAT · TATT · TATT · ATT** as its exact default sequence. Releases occur at
+- Optional **20-minute** run: **15 orders, 10 Model T and 5 Model A**, with the
+  same **TTATTA** pattern repeated (batches **TTAT · TATT · ATTA · TTA**). Releases occur at
   minutes **0, 5, 10 and 15** (300 seconds apart), in batches of **4, 4, 4 and 3**.
   The final three-card batch prevents an unintended sixteenth order.
 - The Dashboard lets the instructor select the run length and edit both quantities

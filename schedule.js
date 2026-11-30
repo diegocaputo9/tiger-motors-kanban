@@ -1,6 +1,6 @@
 'use strict';
 const DEFAULT_SCHEDULE={runMinutes:40,tCount:20,aCount:10,pattern:'TTATTA'};
-const SHORT_SCHEDULE={runMinutes:20,tCount:11,aCount:4,pattern:'TTATTATTTATTATT'};
+const SHORT_SCHEDULE={runMinutes:20,tCount:10,aCount:5,pattern:'TTATTA'};
 let scheduleDraft=null,scheduleGeneration=null;
 const editedScheduleFields=new WeakSet();
 function runPlan(minutes=40){
@@ -26,9 +26,16 @@ function getScheduleDraft(){
   return scheduleDraft;
 }
 function suggestedPattern(tCount,total=30,batchSize=6){
-  const length=total%batchSize===0&&Number.isInteger(tCount*batchSize/total)?batchSize:total;
-  const t=tCount*length/total;
-  return Array.from({length},(_,i)=>Math.ceil((i+1)*t/length)>Math.ceil(i*t/length)?'T':'A').join('');
+  // Prefer the familiar six-letter rhythm (TTATTA for a 2:1 mix), then the batch
+  // size, then any length whose repetition gives exactly the chosen quantities.
+  const spread=(length,t)=>Array.from({length},(_,i)=>Math.ceil((i+1)*t/length)>Math.ceil(i*t/length)?'T':'A').join('');
+  const lengths=[6,batchSize,...Array.from({length:total},(_,i)=>i+1)];
+  for(const length of lengths){
+    if(length>total)continue;
+    const pattern=spread(length,tCount*length/total);
+    if([...pattern.repeat(total).slice(0,total)].filter(x=>x==='T').length===tCount)return pattern;
+  }
+  return spread(total,tCount);
 }
 function checkSchedule(d=getScheduleDraft()){
   if(!['20','40'].includes(String(d.runMinutes)))return {field:'run-40',error:'Choose a 20-minute or 40-minute run.'};
@@ -67,7 +74,7 @@ function settingsPanel(){
     '<p id="pattern-help" class="small muted">Use T and A. The pattern repeats to fill '+total+' orders. You may also enter the full '+total+'-letter sequence.</p>'+
     '<p class="schedule-preview-label">Batch preview</p><output id="mix-preview" class="sequence-preview">'+escapeHTML(preview)+'</output>'+
     '<p id="mix-error" class="schedule-error" role="status" aria-live="polite"></p>'+
-    '<div class="row"><button id="apply-schedule" type="submit" class="primary">APPLY SETTINGS</button><button id="schedule-defaults" type="button">USE '+(plan.runMinutes===20?'11T:4A':'20T:10A')+' DEFAULTS</button></div>'+
+    '<div class="row"><button id="apply-schedule" type="submit" class="primary">APPLY SETTINGS</button><button id="schedule-defaults" type="button">USE '+(plan.runMinutes===20?'10T:5A':'20T:10A')+' DEFAULTS</button></div>'+
     '</fieldset><p class="small muted schedule-lock-note">'+(state.start!==null?'Reset Run to change the duration or mix. Saved settings stay selected between runs.':'Apply settings, or press Start Timed Run to apply them and start production.')+'</p></form></section>';
 }
 function clearScheduleErrors(){

@@ -32,7 +32,16 @@ body.station-screen{
 .build-details{min-width:0}
 .build-details>p{margin:0 0 8px;line-height:1.4}
 .build-model{font-size:clamp(2rem,1.2rem + 3.2vw,4.25rem);font-weight:800;line-height:1.05}
-.build-id{font-size:clamp(1.75rem,1.2rem + 1.5vw,2.75rem);margin:16px 0 8px;font-variant-numeric:tabular-nums;line-height:1.15}
+.card-id{font-variant-numeric:tabular-nums;font-weight:700;color:#415a70}
+/* Completed counter: a glass chip with a specular top edge; the number pops when it changes. */
+.done-counter{display:inline-flex;align-items:baseline;gap:14px;margin:16px 0 10px;padding:10px 20px 10px 18px;border-radius:18px;
+  background:linear-gradient(180deg,rgba(231,247,238,.92),rgba(206,238,220,.86));border:1px solid rgba(23,120,77,.28);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 6px 18px rgba(23,120,77,.12);color:#0f5536}
+.done-counter span{font-size:clamp(1rem,.75rem + .7vw,1.35rem);font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.done-counter strong{font-size:clamp(2.25rem,1.4rem + 2.6vw,3.75rem);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;display:inline-block}
+.empty-work .done-counter{margin-top:22px}
+.done-counter.bump strong{animation:count-bump .6s .95s cubic-bezier(.34,1.56,.64,1)}
+@keyframes count-bump{0%{transform:scale(1)}35%{transform:scale(1.35);color:#17784d}100%{transform:scale(1)}}
 .build-details .build-option{min-height:2.8em;display:flex;align-items:center;margin:0;font-size:clamp(1rem,.7rem + .65vw,1.25rem);font-weight:700;color:#586b7b}
 .build-option.required{color:#a5192d}
 .build-preview{margin:0;min-width:0;min-height:0;align-self:stretch;display:flex;align-items:center;justify-content:center}
@@ -56,7 +65,7 @@ body.station-screen{
   .station-panel{padding:20px;gap:16px}
   .station-work:not(.empty-work){grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:12px;text-align:center}
   .station-work .build-option{justify-content:center;min-height:1.6em}
-  .station-work .build-id{margin:10px 0 4px}
+  .station-work .done-counter{margin:8px auto 4px}
   .build-preview{min-height:0}
   .work-actions{grid-template-columns:1fr;gap:10px;text-align:center}
   .work-actions .next-action{min-height:76px}
@@ -68,7 +77,8 @@ body.station-screen{
   .station-panel{padding:14px 20px;gap:8px}
   .work-actions .next-action{min-height:60px;font-size:21px;padding:12px}
   .build-model{font-size:2.5rem}
-  .build-id{font-size:2rem;margin-top:10px}
+  .done-counter{margin:8px 0 6px;padding:6px 14px}
+  .done-counter strong{font-size:2.5rem}
   .station-screen .attack{gap:8px}
 }
 @media(max-width:600px){
@@ -85,3 +95,35 @@ body.station-screen{
 
 .schedule-panel form{margin:0}.schedule-panel fieldset{border:0;padding:0;margin:0;min-width:0}.schedule-panel legend{font-size:21px;font-weight:700;padding:0;margin-bottom:4px}.schedule-panel p{line-height:1.5}.schedule-fields{display:grid;grid-template-columns:minmax(130px,.65fr) minmax(130px,.65fr) minmax(220px,1.7fr);gap:18px}.schedule-fields>div{min-width:0}.schedule-fields input{width:100%;min-height:48px;font:inherit;font-size:16px;border-color:#6c8296}.pattern-field input{text-transform:uppercase;letter-spacing:.08em}.schedule-preview-label{font-weight:700;margin:18px 0 6px}.sequence-preview{display:block;padding:12px 14px;background:#f0f5fb;border-radius:8px;font-size:18px;font-weight:700;letter-spacing:.08em;line-height:1.7;overflow-wrap:break-word}.schedule-error{min-height:1.5em;margin:8px 0;color:#a5192d;font-weight:700}.schedule-fields input:user-invalid,.schedule-fields input[aria-invalid="true"]{border-color:#a5192d;background:#fff6f7}.schedule-panel fieldset:disabled{opacity:.65}.schedule-lock-note{margin-bottom:0}.startup-note{color:#415a70;line-height:1.5;margin:0 0 16px}@media(max-width:700px){.schedule-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.pattern-field{grid-column:1/-1}.sequence-preview{font-size:16px}}
 .run-options{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:16px!important}.run-options legend{font-size:16px;margin-bottom:8px}.run-choice{display:flex;align-items:center;gap:8px;min-height:48px}.run-choice input{width:22px;height:22px;margin:0;accent-color:#1464a4}.run-choice label{font-weight:700;cursor:pointer;padding:12px 0}.run-choice input:focus-visible{outline:3px solid #1464a4;outline-offset:4px}.run-options+p{margin-top:4px}
+
+/* Completion confirmation: a green liquid-glass wash over the station, a check that
+   springs in and draws itself, then the next card rises into place underneath. */
+.done-overlay{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+  background:radial-gradient(120% 90% at 50% 40%,rgba(52,199,123,.80),rgba(17,122,74,.90));
+  backdrop-filter:blur(18px) saturate(170%);-webkit-backdrop-filter:blur(18px) saturate(170%);
+  color:#fff;animation:done-wash 1.15s cubic-bezier(.22,1,.36,1) forwards;touch-action:none}
+.done-overlay .done-badge{width:min(34vmin,240px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.55),rgba(255,255,255,.16) 46%,rgba(255,255,255,.08));
+  border:1.5px solid rgba(255,255,255,.75);box-shadow:inset 0 2px 1px rgba(255,255,255,.85),inset 0 -10px 24px rgba(0,70,35,.25),0 22px 60px rgba(0,60,30,.35);
+  animation:done-pop .62s cubic-bezier(.34,1.56,.64,1) both}
+.done-overlay svg{width:58%;height:58%;overflow:visible}
+.done-overlay path{fill:none;stroke:#fff;stroke-width:9;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:80;stroke-dashoffset:80;
+  filter:drop-shadow(0 2px 3px rgba(0,60,30,.35));animation:done-draw .38s .18s cubic-bezier(.65,0,.35,1) forwards}
+.done-overlay p{margin:0;font-size:clamp(1.5rem,1rem + 2vw,2.6rem);font-weight:900;letter-spacing:.03em;text-shadow:0 2px 10px rgba(0,60,30,.35);
+  animation:done-rise .45s .22s cubic-bezier(.22,1,.36,1) both}
+.done-overlay small{display:block;margin-top:6px;font-size:.5em;font-weight:700;opacity:.9;letter-spacing:.06em}
+@keyframes done-wash{0%{opacity:0}14%{opacity:1}72%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes done-pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes done-draw{to{stroke-dashoffset:0}}
+@keyframes done-rise{0%{transform:translateY(14px);opacity:0}100%{transform:none;opacity:1}}
+.station-work.card-enter{animation:card-enter .55s .8s cubic-bezier(.22,1,.36,1) both}
+@keyframes card-enter{0%{opacity:0;transform:translateY(22px) scale(.97)}100%{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){
+  .done-overlay{animation-name:done-wash}
+  .done-overlay .done-badge,.done-overlay p{animation:none}
+  .done-overlay path{animation:none;stroke-dashoffset:0}
+  .station-work.card-enter{animation:card-fade .3s .8s both}
+  .done-counter.bump strong{animation:none}
+}
+@keyframes card-fade{0%{opacity:0}100%{opacity:1}}
+@media(prefers-reduced-transparency:reduce){.done-overlay{backdrop-filter:none;-webkit-backdrop-filter:none;background:#17784d}}
