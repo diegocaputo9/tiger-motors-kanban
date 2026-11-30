@@ -23,7 +23,16 @@ function status(){
   el('connection').classList.toggle('disconnected',!!room&&!online);
 }
 function repaint(){if(state)render();status();updateClocks();}
+const INSTRUCTOR_TAB_ACCESS='tm-instructor-tab-v1';
 function updateHash(){
+  if(role==='instructor'){
+    // Keep the instructor key out of the address bar (projectors, screenshots) and out of
+    // device storage; only this browser tab remembers it, so a refresh still works.
+    window.history.replaceState(null,'','#'+new URLSearchParams({tab}));
+    try{sessionStorage.setItem(INSTRUCTOR_TAB_ACCESS,JSON.stringify({key,tab}));}catch{}
+    try{if(JSON.parse(localStorage.getItem(DEVICE_ACCESS)||'null')?.key===key)localStorage.removeItem(DEVICE_ACCESS);}catch{}
+    return;
+  }
   const p=new URLSearchParams({key,tab});
   window.history.replaceState(null,'','#'+p);
   if(role)try{localStorage.setItem(DEVICE_ACCESS,JSON.stringify({key,tab}));}catch{}
@@ -45,6 +54,16 @@ function showLinks(){
   el('device-links').replaceChildren(...entries.map(([label,access,view])=>{
     const row=document.createElement('div');row.className='device-link';
     const a=document.createElement('a');a.textContent=label;a.href=makeLink(access,view);
+    if(label==='Instructor'){
+      // Copy-only: no visible or hoverable URL to photograph from a projected screen.
+      const span=document.createElement('span');span.className='private-link';span.textContent='Instructor (private — copy only)';
+      const button=document.createElement('button');button.type='button';button.textContent='Copy link';
+      button.setAttribute('aria-label','Copy instructor link');
+      button.addEventListener('click',async()=>{
+        try{await navigator.clipboard.writeText(a.href);button.textContent='Copied';setTimeout(()=>button.textContent='Copy link',1800);}
+        catch{window.prompt('Copy the private instructor link:',a.href);}
+      });row.append(span,button);return row;
+    }
     const button=document.createElement('button');button.type='button';button.textContent='Copy link';
     button.setAttribute('aria-label','Copy '+label+' link');
     button.addEventListener('click',async()=>{
@@ -75,7 +94,7 @@ async function refresh(){
   if(refreshing){refreshAgain=true;return refreshing;}
   refreshing=(async()=>{
     try{const sent=Date.now();const data=await rpc('kanban_room_action',{p_room:room,p_key:key});applySnapshot(data,sent);}
-    catch(e){online=false;repaint();if(!state)message('Unable to open this screen. Check your permanent link and internet connection. '+e.message);}
+    catch(e){online=false;repaint();if(!state){console.warn('Kanban refresh error:',e.message);message('Unable to open this screen. Check the internet connection and your permanent link. If it keeps happening, the instructor should check the database.');}}
     finally{refreshing=null;}
   })();
   await refreshing;
@@ -173,6 +192,22 @@ function celebrate(action){
   // The overlay also absorbs an accidental double tap until the next card is shown.
   setTimeout(()=>{overlay.remove();celebrating=false;},1150);
 }
+function friendlyError(raw){
+  // Operators get plain instructions; the instructor also sees the original text.
+  const rules=[
+    [/already completed/i,'That card was already completed on another screen. This screen is now up to date.'],
+    [/run was reset/i,'The run was reset by the instructor. This screen is now up to date.'],
+    [/stopped or paused/i,'Production is stopped or paused. Wait for the instructor.'],
+    [/no open work/i,'There is no open work at this station right now.'],
+    [/restricted to/i,'This screen can only complete its own station\'s work.'],
+  ];
+  const stock=/Supermarket (\d) stockout for Model (\w)/i.exec(raw);
+  if(stock)return 'Supermarket '+stock[1]+' is out of Model '+stock[2]+'. Tell the instructor.';
+  const hit=rules.find(([re])=>re.test(raw));
+  console.warn('Kanban action error:',raw);
+  if(hit)return hit[1];
+  return role==='instructor'?raw:'That action did not go through. This screen has been refreshed — please try again.';
+}
 async function sendPending(){
   busy=true;message();repaint();
   let completed=null;
@@ -181,7 +216,7 @@ async function sendPending(){
     return true;}
   catch(e){
     if(e.uncertain){online=false;message('The action could not be confirmed. Reconnecting and checking the same request…');}
-    else{pending=null;message(e.message);await refresh();}
+    else{pending=null;message(friendlyError(e.message));await refresh();}
     return false;
   }finally{
     busy=false;repaint();
@@ -195,8 +230,8 @@ async function start(){
   try{if(scheduleIsDirty()&&!await applySchedule())return;await command('start');}
   finally{starting=false;}
 }
-function reset(){if(confirm('Reset the shared run on ALL connected devices?'))return command('reset');}
-function attack(){return command('attack');}
+function reset(){if(confirm('Reset the shared run on ALL connected devices?\n\nThis clears completed work, inventory and history for the current run. Station links and saved settings stay the same.'))return command('reset');}
+function attack(){if(confirm('Trigger the ransomware simulation on ALL connected screens?\n\nStation work and the production clock pause until you press Restore Production.'))return command('attack');}
 function restore(){return command('restore');}
 function complete11(){return command('complete11');}
 function complete6(){return command('complete6');}
@@ -230,6 +265,9 @@ setInterval(updateClocks,250);
 document.addEventListener('DOMContentLoaded',()=>{
   updateClocks();
   let params=new URLSearchParams(location.hash.slice(1));
-  if(!params.get('key'))try{const saved=JSON.parse(localStorage.getItem(DEVICE_ACCESS)||'null');if(saved?.key)params=new URLSearchParams(saved);}catch{}
+  if(!params.get('key'))try{
+    const saved=JSON.parse(sessionStorage.getItem(INSTRUCTOR_TAB_ACCESS)||'null')||JSON.parse(localStorage.getItem(DEVICE_ACCESS)||'null');
+    if(saved?.key)params=new URLSearchParams({key:saved.key,tab:params.get('tab')||saved.tab||'Dashboard'});
+  }catch{}
   if(params.get('key'))join(params).catch(e=>message(e.message));
 });

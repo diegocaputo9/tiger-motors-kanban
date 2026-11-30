@@ -46,6 +46,20 @@ green with a check mark for about one second (taps are ignored meanwhile, which
 also absorbs accidental double taps), then the next card slides in. Reduced-motion
 and reduced-transparency settings get a simpler fade.
 
+Station headers show the station name large (STATION 6 · Cell 2 replenishment);
+the Chicago wall clock is hidden on operator screens and kept on instructor tabs.
+Model A and Model T carry blue and amber badges (Heijunka T cards match), and a
+required spare is a red banner. The Next button explains itself when unavailable
+(SAVING…, RECONNECTING… PLEASE WAIT, WAITING FOR WORK / START) and is updated in
+place, so busy/offline changes never rebuild the card or reload its image.
+Operators see plain-language errors; raw messages go to the console.
+
+The Dashboard separates run controls from disruptive actions (ransomware asks for
+confirmation; reset explains what is cleared). During a run the locked settings
+form becomes a one-line summary below the live numbers. The instructor key is
+removed from the address bar after opening and is remembered only by that browser
+tab (sessionStorage), never in device storage; the links panel makes it copy-only.
+
 ## Production and interruption
 
 - Default **40-minute** run: **30 orders, 20 Model T and 10 Model A**, with
