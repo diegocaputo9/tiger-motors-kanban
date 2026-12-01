@@ -32,7 +32,7 @@ function gauge(label,v,sub,main=false,extra=''){
   const c=2*Math.PI*42,val=v==null?0:Math.max(0,Math.min(1,v));
   return '<div class="gauge tone-'+toneOf(v)+(main?' gauge-main':'')+'"><div class="gauge-dial"><svg viewBox="0 0 100 100" aria-hidden="true">'+
     '<circle class="g-track" cx="50" cy="50" r="42"/><circle class="g-val" cx="50" cy="50" r="42" stroke-dasharray="'+(val*c).toFixed(1)+' '+c.toFixed(1)+'" transform="rotate(-90 50 50)"/></svg>'+
-    '<div class="g-num">'+pct(v)+'</div></div><div class="g-text"><div class="g-label">'+label+'</div><div class="g-sub">'+sub+'</div></div>'+extra+'</div>';
+    '<div class="g-num">'+pct(v)+'</div></div><div class="g-text"><div class="g-label">'+label+'</div><div class="g-sub" title="'+esc(sub)+'">'+sub+'</div></div>'+extra+'</div>';
 }
 // Cumulative vehicles at Station 11 against the takt-time target. The target line stays
 // flat during instructor pauses and keeps rising through ransomware downtime (that is the loss).
@@ -80,7 +80,8 @@ function oeeLive(){
   const banner=isPaused()?'<div class="incident paused-banner" role="status"><b>Production paused.</b> Planned stop — not counted against availability.</div>':
     state.attack?'<div class="incident" role="status"><b>Ransomware drill active.</b> This time is counted as downtime.</div>':
     hasFault()?'<div class="incident fault-banner" role="status"><b>Conveyor fault — line down '+mmss(s.now-state.fault)+'.</b> The run clock keeps going; stations are stopped. This counts as downtime.</div>':'';
-  const faultBtn=state.attack?'':hasFault()?
+  // The slot keeps its height during a ransomware drill so the card never resizes.
+  const faultBtn=state.attack?'<span class="fault-slot" aria-hidden="true"></span>':hasFault()?
     btn('Conveyor back up','faultClear()','fault-button fault-on'):btn('Conveyor fault','fault()','fault-button');
   const specials=s.quality.filter(q=>q.spare).length;
   return banner+'<section class="panel oee-head"><div class="oee-title"><h2>Live OEE <span class="live-dot" aria-hidden="true"></span></h2>'+
