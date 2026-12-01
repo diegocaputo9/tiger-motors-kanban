@@ -24,16 +24,12 @@ function status(){
   if(room&&online!==announcedOnline){announcedOnline=online;const live=el('sr-live');if(live)live.textContent=online?'Connection restored.':'Connection lost. Controls paused while reconnecting.';}
 }
 function repaint(){if(state)render();status();updateClocks();}
+// Read-only fallback: tabs opened under the short-lived "hidden instructor key" version
+// kept the key only here. Reading it lets those tabs recover on refresh.
 const INSTRUCTOR_TAB_ACCESS='tm-instructor-tab-v1';
 function updateHash(){
-  if(role==='instructor'){
-    // Keep the instructor key out of the address bar (projectors, screenshots) and out of
-    // device storage; only this browser tab remembers it, so a refresh still works.
-    window.history.replaceState(null,'','#'+new URLSearchParams({tab}));
-    try{sessionStorage.setItem(INSTRUCTOR_TAB_ACCESS,JSON.stringify({key,tab}));}catch{}
-    try{if(JSON.parse(localStorage.getItem(DEVICE_ACCESS)||'null')?.key===key)localStorage.removeItem(DEVICE_ACCESS);}catch{}
-    return;
-  }
+  // Every device, instructor included, keeps its link in the address bar and remembers
+  // it in this browser, so a refresh or reopening the site never asks for the link again.
   const p=new URLSearchParams({key,tab});
   window.history.replaceState(null,'','#'+p);
   if(role)try{localStorage.setItem(DEVICE_ACCESS,JSON.stringify({key,tab}));}catch{}
@@ -55,16 +51,6 @@ function showLinks(){
   el('device-links').replaceChildren(...entries.map(([label,access,view])=>{
     const row=document.createElement('div');row.className='device-link';
     const a=document.createElement('a');a.textContent=label;a.href=makeLink(access,view);
-    if(label==='Instructor'){
-      // Copy-only: no visible or hoverable URL to photograph from a projected screen.
-      const span=document.createElement('span');span.className='private-link';span.textContent='Instructor (private — copy only)';
-      const button=document.createElement('button');button.type='button';button.textContent='Copy link';
-      button.setAttribute('aria-label','Copy instructor link');
-      button.addEventListener('click',async()=>{
-        try{await navigator.clipboard.writeText(a.href);button.textContent='Copied';setTimeout(()=>button.textContent='Copy link',1800);}
-        catch{window.prompt('Copy the private instructor link:',a.href);}
-      });row.append(span,button);return row;
-    }
     const button=document.createElement('button');button.type='button';button.textContent='Copy link';
     button.setAttribute('aria-label','Copy '+label+' link');
     button.addEventListener('click',async()=>{

@@ -80,9 +80,9 @@ and blend small corrections, so displayed seconds do not skip or repeat.
 
 The Dashboard separates run controls from disruptive actions (ransomware asks for
 confirmation; reset explains what is cleared). During a run the locked settings
-form becomes a one-line summary below the live numbers. The instructor key is
-removed from the address bar after opening and is remembered only by that browser
-tab (sessionStorage), never in device storage; the links panel makes it copy-only.
+form becomes a one-line summary below the live numbers. Like station links, the
+instructor link stays in the address bar and is remembered by the browser, so a
+refresh or reopening the site never asks for it again (by request).
 
 ## Production and interruption
 
