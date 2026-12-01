@@ -48,7 +48,7 @@ and reduced-transparency settings get a simpler fade.
 
 Station headers show the station name large (STATION 6 · Cell 2 replenishment);
 the Chicago wall clock is hidden on operator screens and kept on instructor tabs.
-Model A and Model T carry blue and amber badges (Heijunka T cards match), and a
+Model A and Model T carry orange and turquoise badges matching the physical Kanban cards (Heijunka cards match), and a
 required spare is a red banner. The Next button explains itself when unavailable
 (SAVING…, RECONNECTING… PLEASE WAIT, WAITING FOR WORK / START) and is updated in
 place, so busy/offline changes never rebuild the card or reload its image.
