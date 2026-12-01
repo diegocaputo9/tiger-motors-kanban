@@ -54,7 +54,7 @@ begin
  a:=kanban_private.room_action(r.id,k6,'complete6',gen_random_uuid(),g,'K1');
  if exists(select 1 from jsonb_array_elements(a->'state'->'kanbans') k where k->>'status'='open') then raise exception 'Starter completion caused extra pull before pacemaker'; end if;
  b:=kanban_private.room_action(r.id,r.instructor_key);
- if b->'state'->'inventory'->'S1'->>'T'<>'8' or b->'state'->'inventory'->'S2'->>'T'<>'9' then raise exception 'Starter inventory accounting failed'; end if;
+ if b->'state'->'inventory'->'S1'->>'T'<>'5' or b->'state'->'inventory'->'S2'->>'T'<>'6' then raise exception 'Starter inventory accounting failed'; end if;
  a:=kanban_private.room_action(r.id,k11,'complete11',gen_random_uuid(),g,'TM-001');
  a:=kanban_private.room_action(r.id,k6,'complete6',gen_random_uuid(),g,'K3');
  a:=kanban_private.room_action(r.id,k1,'complete1',gen_random_uuid(),g,'K4');

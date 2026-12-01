@@ -106,7 +106,20 @@ function heijunka(){
         (o.spare?'SPARE'+(o.option==='ready'?' ✓':''):'Standard')+'</div>').join('')+'</div></div>';
   }).join('')+'</div>';
 }
-function inventory(){return '<div class="panel"><h2>Supermarket inventory</h2><table><caption class="visually-hidden">Units in each supermarket</caption><tr><th scope="col">Location</th><th scope="col">Model A</th><th scope="col">Model T</th></tr>'+['S1','S2'].map(s=>'<tr><th scope="row">'+s+'</th><td>'+esc(state.inventory[s].A)+'</td><td>'+esc(state.inventory[s].T)+'</td></tr>').join('')+'</table><p>Starting inventory: eight units per model in each supermarket (illustrative).</p></div>'}
+function finishedGoods(){
+  // Vehicles completed at Station 11 (the pacemaker), by model. The Supermarkets screen
+  // receives this from the server; the instructor computes it from the full order list.
+  if(state.inventory?.FG)return state.inventory.FG;
+  const done=state.orders.filter(o=>o.status==='complete');
+  return {A:done.filter(o=>o.model==='A').length,T:done.filter(o=>o.model==='T').length};
+}
+function inventory(){
+  const fg=finishedGoods(),row=(name,v,cls='')=>'<tr class="'+cls+'"><th scope="row">'+name+'</th><td class="num">'+esc(v.A)+'</td><td class="num">'+esc(v.T)+'</td></tr>';
+  return '<div class="panel"><h2>Supermarkets</h2><table class="stock-table"><caption class="visually-hidden">Units in each supermarket and finished goods</caption>'+
+    '<thead><tr><th scope="col">Location</th><th scope="col"><span class="model-dot a"></span>Model A</th><th scope="col"><span class="model-dot t"></span>Model T</th></tr></thead><tbody>'+
+    row('S1',state.inventory.S1)+row('S2',state.inventory.S2)+row('Finished goods',fg,'fg-row')+'</tbody></table>'+
+    '<p>Each run starts with 2 Model A and 5 Model T in S1 and in S2. Finished goods start at 0 and count vehicles completed at Station 11.</p></div>';
+}
 function spare(){
   const q=state.spares.find(x=>x.status==='open');
   const work=q?'<div class="station-work"><div class="build-details"><p class="muted">CURRENT SPARE · <span class="card-id">'+esc(q.id)+'</span></p><div class="build-model">SPARE TIRE</div>'+
@@ -143,7 +156,7 @@ function render(){
   const nav=document.getElementById('tabs');
   nav.hidden=role!=='instructor';
   const views=role==='instructor'?TABS:[allowedTab];
-  const navHTML=views.filter(Boolean).map(t=>'<button type="button" class="'+(tab===t?'active':'')+'" data-action="setTab" data-arg="'+esc(t)+'"'+(tab===t?' aria-current="page"':'')+'>'+esc(t)+'</button>').join('');
+  const navHTML=views.filter(Boolean).map(t=>'<button type="button" class="'+(tab===t?'active':'')+'" data-action="setTab" data-arg="'+esc(t)+'"'+(tab===t?' aria-current="page"':'')+'>'+esc(viewLabel(t))+'</button>').join('');
   if(navHTML!==renderedTabs){nav.innerHTML=navHTML;renderedTabs=navHTML;}
   // busy/online only disable the fieldset; keep the form (and the cursor) while typing.
   const scheduleState=JSON.stringify({state,tab,role});

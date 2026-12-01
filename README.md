@@ -269,3 +269,18 @@ Chromium/WebKit browser checks cover both mode defaults, mode switching without
 auto-submission, editable quantities/patterns, saved settings across reload/reset,
 the 15-card Heijunka display, five-minute clocks on restricted station screens,
 starter jobs, fixed Next button coordinates, both iPad orientations, and mobile fit.
+
+## Device-link QR codes and Supermarkets
+
+The "Permanent device links" dropdown (chevron, "Show links & QR codes") gives each
+link a **QR code** button. Codes are drawn in the browser by `qr.js` (a small,
+dependency-free encoder, error correction level M) from the live link, so nothing
+is sent to another service; Print gives a full-page code. Generated codes were
+checked by decoding them with Apple Core Image.
+
+The Inventory view is labelled **Supermarkets** (its internal name and access key
+stay `Inventory`, so existing links keep working). New runs start S1 and S2 with
+**2 Model A and 5 Model T**; a **Finished goods** row counts vehicles completed at
+Station 11 by model, starting at 0 (`db/supermarket-start-stock.sql`; tests in
+`tests/supermarkets.sql` and `tests/full-runs-stock.sql`). The live room picks up
+the new starting stock at its next Reset Run.

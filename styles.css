@@ -331,3 +331,46 @@ button:active:not(:disabled){transform:scale(.96);transition-duration:.08s}
 /* Device-links section: comfortable 44px touch targets. */
 summary{min-height:44px;display:flex;align-items:center}
 .device-link{min-height:52px}
+
+/* Device-links dropdown: a chevron that turns when opened. */
+#share>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:8px 4px;border-radius:10px}
+#share>summary::-webkit-details-marker{display:none}
+#share>summary::before{content:"";width:9px;height:9px;flex:none;margin:0 4px 4px 2px;border-right:3px solid var(--primary);border-bottom:3px solid var(--primary);transform:rotate(45deg);transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+#share[open]>summary::before{transform:rotate(-135deg);margin-bottom:-4px}
+#share>summary:hover{background:var(--surface-soft)}
+.summary-hint{margin-left:auto;font-size:14px;font-weight:600;color:var(--primary)}
+#share[open] .summary-hint{visibility:hidden}
+@media(prefers-reduced-motion:reduce){#share>summary::before{transition:none}}
+
+/* Link rows: QR and Copy buttons side by side. */
+.link-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.qr-button::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;
+  background:linear-gradient(currentColor,currentColor) 0 0/5px 5px no-repeat,linear-gradient(currentColor,currentColor) 100% 0/5px 5px no-repeat,linear-gradient(currentColor,currentColor) 0 100%/5px 5px no-repeat,linear-gradient(currentColor,currentColor) 100% 100%/3px 3px no-repeat}
+
+/* QR dialog: a glass sheet over a dimmed backdrop. */
+#qr-dialog{border:1px solid rgba(255,255,255,.8);border-radius:22px;padding:0;max-width:min(92vw,460px);width:100%;
+  background:rgba(255,255,255,.9);box-shadow:inset 0 1px 0 #fff,0 30px 80px rgba(20,40,61,.35);backdrop-filter:blur(24px) saturate(170%);-webkit-backdrop-filter:blur(24px) saturate(170%)}
+#qr-dialog::backdrop{background:rgba(20,40,61,.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#qr-dialog[open]{animation:qr-in .35s cubic-bezier(.34,1.56,.64,1)}
+@keyframes qr-in{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+.qr-sheet{margin:0;padding:24px;text-align:center}
+.qr-sheet h2{margin:0 0 14px;font-size:26px}
+.qr-code{background:#fff;border-radius:14px;padding:10px;box-shadow:inset 0 0 0 1px var(--line)}
+.qr-code svg{display:block;width:100%;height:auto;max-height:60vh}
+.qr-actions{justify-content:center;margin-top:8px}
+@media(prefers-reduced-motion:reduce){#qr-dialog[open]{animation:none}}
+@media(prefers-reduced-transparency:reduce){#qr-dialog{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}}
+@media print{
+  body>*:not(#qr-dialog){display:none!important}
+  #qr-dialog{position:static;box-shadow:none;border:0;max-width:none;background:#fff}
+  #qr-dialog::backdrop{display:none}
+  .qr-actions,#qr-note{display:none}
+  .qr-sheet h2{font-size:32pt}
+  .qr-code{box-shadow:none;max-width:14cm;margin:0 auto}
+}
+
+/* Supermarkets table. */
+.stock-table td.num{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.stock-table tr.fg-row th,.stock-table tr.fg-row td{border-top:2px solid var(--navy);background:#eef7f1}
+.model-dot{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.model-dot.a{background:var(--model-a)}.model-dot.t{background:var(--model-t)}

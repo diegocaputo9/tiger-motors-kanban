@@ -1,5 +1,7 @@
 'use strict';
 const TABS=['Dashboard','Heijunka','Station 11','Station 6','Station 1','Spare Tire','Inventory','History'];
+const VIEW_LABELS={Inventory:'Supermarkets'};
+const viewLabel=v=>VIEW_LABELS[v]||v;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEVICE_ACCESS='tm-permanent-device-v1';
 let tab='Dashboard',state=null,room=null,key=null,role=null,broadcastKey=null;
@@ -19,7 +21,7 @@ function status(){
   const label=role==='instructor'?'Instructor':'Station';
   el('connection').textContent=!key?'Open your permanent instructor or station link.':!online?
     'CONNECTION LOST — controls paused. Reconnecting…':
-    `${realtimeReady?'LIVE':'CONNECTED'} — ${allowedTab||label} · ${busy?'Saving…':'production synchronized'}`;
+    `${realtimeReady?'LIVE':'CONNECTED'} — ${allowedTab?viewLabel(allowedTab):label} · ${busy?'Saving…':'production synchronized'}`;
   el('connection').classList.toggle('disconnected',!!room&&!online);
   if(room&&online!==announcedOnline){announcedOnline=online;const live=el('sr-live');if(live)live.textContent=online?'Connection restored.':'Connection lost. Controls paused while reconnecting.';}
 }
@@ -50,14 +52,27 @@ function showLinks(){
   }
   el('device-links').replaceChildren(...entries.map(([label,access,view])=>{
     const row=document.createElement('div');row.className='device-link';
-    const a=document.createElement('a');a.textContent=label;a.href=makeLink(access,view);
+    const a=document.createElement('a');a.textContent=viewLabel(label);a.href=makeLink(access,view);
     const button=document.createElement('button');button.type='button';button.textContent='Copy link';
-    button.setAttribute('aria-label','Copy '+label+' link');
+    button.setAttribute('aria-label','Copy '+viewLabel(label)+' link');
     button.addEventListener('click',async()=>{
       try{await navigator.clipboard.writeText(a.href);button.textContent='Copied';setTimeout(()=>button.textContent='Copy link',1800);}
       catch{window.prompt('Copy this '+label+' link:',a.href);}
-    });row.append(a,button);return row;
+    });
+    const qr=document.createElement('button');qr.type='button';qr.className='qr-button';qr.textContent='QR code';
+    qr.setAttribute('aria-label','Show QR code for '+viewLabel(label));
+    qr.addEventListener('click',()=>showQR(viewLabel(label),a.href));
+    const actions=document.createElement('div');actions.className='link-actions';actions.append(qr,button);
+    row.append(a,actions);return row;
   }));
+}
+function showQR(label,href){
+  // Drawn locally by qr.js from the live link; nothing is sent to another service.
+  const dialog=el('qr-dialog');
+  el('qr-title').textContent=label;
+  el('qr-code').innerHTML=QR.svg(href,'QR code for the '+escapeHTML(label)+' link');
+  el('qr-note').textContent=label==='Instructor'?'Instructor link: share only with instructors.':'Scan with the iPad camera, open the link, then bookmark it on this device.';
+  if(!dialog.open)dialog.showModal();
 }
 let staleAnswers=0,bestRtt=Infinity,clockSet=false;
 function syncClock(serverTime,sentAt){
@@ -281,6 +296,8 @@ el('join-room').addEventListener('submit',async e=>{
     const target=new URL(location.href);target.hash=p;location.replace(target);location.reload();
   }catch(err){message(err.message);}
 });
+el('qr-print').addEventListener('click',()=>window.print());
+el('qr-dialog').addEventListener('click',e=>{if(e.target===el('qr-dialog'))el('qr-dialog').close();});
 window.addEventListener('online',()=>refresh());
 window.addEventListener('offline',()=>{online=false;repaint();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
