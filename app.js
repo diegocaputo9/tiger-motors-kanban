@@ -193,6 +193,7 @@ function updateClocks(){
   if(tab==='OEE'&&state&&sec!==lastOeeSecond){lastOeeSecond=sec;render();}
   const skip=el('skip-batch');
   if(skip){skip.hidden=!canSkip();skip.disabled=busy||!online;}
+  updateTaktTimer();
   const big=el('station-countdown');
   if(big&&state){
     const ms=nextBatchMs(),text=!online?'--:--':formatMMSS(ms);

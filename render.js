@@ -78,6 +78,54 @@ function updateNextButton(){
   b.disabled=mode!=='';
   b.classList.toggle('is-offline',mode==='offline');b.classList.toggle('is-saving',mode==='saving');b.classList.toggle('is-idle',mode==='idle');
 }
+// Cycle/takt timer on the station cards. Counts down the cycle time, then the allowance
+// (takt − cycle), then turns red and counts up past takt. It runs on the production clock,
+// so pauses and ransomware drills freeze it; it restarts whenever a new job reaches the card.
+const SPARE_TIMES={cycle:225,takt:265};
+const mss=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+function taktTimes(kind){
+  if(kind==='spare')return SPARE_TIMES;
+  return {cycle:60,takt:Math.max(60,Math.round(taktMsOf(currentPlan())/1000))};
+}
+const TAKT_WORDS={
+  line:['On pace','Allowance · finish this car','STOP THE LINE · pull the andon'],
+  cell:['On pace','Allowance · finish this kit','Over takt · call team leader (andon)'],
+  spare:['On pace','Allowance · finish this spare','Over takt · call team leader (andon)']};
+function taktTimer(kind,jobId){
+  const t=taktTimes(kind),max=t.takt*1.2,at=v=>(v/max*100).toFixed(2)+'%';
+  return '<div class="takt-timer" id="takt-timer" data-kind="'+kind+'" data-job="'+esc(state.start+':'+jobId)+'" data-cycle="'+t.cycle+'" data-takt="'+t.takt+'" role="timer" aria-live="off">'+
+    '<div class="tt-top"><span class="tt-phase"></span><span class="tt-num"></span></div>'+
+    '<div class="tt-track"><div class="tt-fill"></div><i class="tt-mark tt-cycle" style-left="'+at(t.cycle)+'"></i><i class="tt-mark tt-takt" style-left="'+at(t.takt)+'"></i></div>'+
+    '<div class="tt-labels"><span class="tt-l-cycle" style-left="'+at(t.cycle)+'">Cycle '+mss(t.cycle*1000)+'</span><span class="tt-l-takt" style-left="'+at(t.takt)+'">Takt '+mss(t.takt*1000)+'</span></div>'+
+    '<p class="tt-alert"></p></div>';
+}
+// Production-clock time (ms since start, excluding pauses and drills).
+function activeRunMs(){return state.start===null?0:(state.attack?state.attackStart:serverNow())-state.paused-state.start;}
+function cycleStartFor(key){
+  let saved=null;
+  try{saved=JSON.parse(localStorage.getItem('tm-cycle')||'null');}catch{}
+  if(saved&&saved.key===key)return saved.at;
+  const at=activeRunMs();
+  try{localStorage.setItem('tm-cycle',JSON.stringify({key,at}));}catch{}
+  return at;
+}
+let cycleMem={key:null,at:0};
+function updateTaktTimer(){
+  const box=document.getElementById('takt-timer');
+  if(!box||!state||state.start===null)return;
+  if(!box.dataset.placed){box.dataset.placed='1';box.querySelectorAll('[style-left]').forEach(n=>{n.style.left=n.getAttribute('style-left');});}
+  const key=box.dataset.kind+':'+box.dataset.job;
+  if(cycleMem.key!==key)cycleMem={key,at:cycleStartFor(key)};
+  const e=Math.max(0,(activeRunMs()-cycleMem.at)/1000),cycle=+box.dataset.cycle,takt=+box.dataset.takt;
+  const phase=e<cycle?0:e<takt?1:2;
+  const num=phase===0?mss((cycle-e)*1000+999):phase===1?mss((takt-e)*1000+999):'+'+mss((e-takt)*1000);
+  const label=['Cycle time left','Allowance left','Over takt'][phase];
+  const cls='takt-timer phase-'+['cycle','allow','over'][phase]+(box.dataset.kind==='line'?' is-line':'');
+  if(box.className!==cls)box.className=cls;
+  const set=(sel,v)=>{const n=box.querySelector(sel);if(n.textContent!==v)n.textContent=v;};
+  set('.tt-phase',label);set('.tt-num',num);set('.tt-alert',TAKT_WORDS[box.dataset.kind][phase]);
+  box.querySelector('.tt-fill').style.width=Math.min(100,e/(takt*1.2)*100).toFixed(2)+'%';
+}
 const STATION_TITLES={'Station 11':['STATION 11','Pacemaker'],'Station 6':['STATION 6','Cell 2 replenishment'],'Station 1':['STATION 1','Cell 1 replenishment'],'Spare Tire':['SPARE TIRE','Model T option station']};
 function modelBadge(model){
   const m=model==='A'?'A':'T';
@@ -93,7 +141,8 @@ function station(n){
       '<p class="muted">'+(n==='11'?'NOW BUILDING':'CURRENT KANBAN')+'</p>'+
       modelBadge(m)+doneCounter(n)+
       '<p class="build-option '+(n==='11'&&o.spare?'required':'')+'">'+
-      (o.startup?'Initial Model T starter job':n==='11'&&o.spare?'<span class="spare-flag">⚠ SPARE TIRE REQUIRED</span>':'Standard build')+'</p></div>'+
+      (o.startup?'Initial Model T starter job':n==='11'&&o.spare?'<span class="spare-flag">⚠ SPARE TIRE REQUIRED</span>':'Standard build')+'</p>'+
+      (state.start!==null?taktTimer(n==='11'?'line':'cell',o.id):'')+'</div>'+
       '<figure class="build-preview"><img alt="Model '+m+' subassembly" src="'+MODELS[n][m]+
       '" width="'+width+'" height="'+height+'" decoding="async"></figure></div>';
   }else if(n==='11'&&state.start!==null&&state.released<currentPlan().batchCount){
@@ -140,7 +189,7 @@ function inventory(){
 function spare(){
   const q=state.spares.find(x=>x.status==='open');
   const work=q?'<div class="station-work"><div class="build-details"><p class="muted">CURRENT SPARE</p><div class="build-model">SPARE TIRE</div>'+
-    doneCounter('Spare')+'<p class="build-option">Model '+(q.model==='A'?'A':'T')+' special order</p></div>'+
+    doneCounter('Spare')+'<p class="build-option">Model '+(q.model==='A'?'A':'T')+' special order</p>'+(state.start!==null?taktTimer('spare',q.id):'')+'</div>'+
     '<figure class="build-preview"><img alt="Spare tire with black tread, blue rim and orange center" src="assets/spare-tire.png?v=640" width="640" height="640" decoding="async"></figure></div>':
     '<div class="station-work empty-work"><div><h3>Ready for the next spare</h3><p>Waiting for Model T option order</p>'+(state.start===null?'':doneCounter('Spare'))+'</div></div>';
   return '<section class="panel station-panel">'+work+
@@ -231,6 +280,6 @@ function render(){
       (app.querySelector('.build-details')?.innerText||app.querySelector('.empty-work h3, .batch-wait-label')?.innerText||'').replace(/\s+/g,' ').trim());
   }
   renderedScheduleState=scheduleState;
-  updateNextButton();updateActionButtons();
+  updateNextButton();updateActionButtons();updateTaktTimer();
 }
 function setTab(t){if(!TABS.includes(t)||(role!=='instructor'&&t!==allowedTab))return;tab=t;updateHash();render()}
