@@ -154,10 +154,35 @@ function eventTime(t){
   const d=new Date(serverNow());
   return chicagoTime.format(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),+m[1],+m[2],+m[3]));
 }
+// Event groups for the history filter. Anything unknown still shows under "All".
+const EVENT_GROUPS=[
+  ['all','All',()=>true],
+  ['release','Releases',t=>/^(BATCH_RELEASE|SKIP|STARTER_JOBS)$/.test(t)],
+  ['withdraw','Withdrawals',t=>/^(ST11_|ST6_|ST1_|SPARE_)/.test(t)],
+  ['st15','Station 15 checks',t=>/^ST15_/.test(t)],
+  ['down','Downtime',t=>/^(CYBER_ATTACK|RESTORE|CONVEYOR_)/.test(t)],
+  ['run','Run control',t=>/^(START|PAUSE|RESUME|CONFIG_SAVED|RESET)/.test(t)]];
+const hist={group:'all',oldest:false};
+const EVENT_LABELS={BATCH_RELEASE:'Batch release',SKIP:'Skipped to release',STARTER_JOBS:'Starter jobs',ST11_WITHDRAW:'Station 11 withdrawal',
+  ST6_WITHDRAW_AND_CELL2_REPLENISH:'Station 6 withdrawal',ST6_STARTER_COMPLETE:'Station 6 starter done',ST1_REPLENISH:'Station 1 replenish',
+  SPARE_READY:'Spare tire ready',ST15_CHECK:'Station 15 check',ST15_UNDO:'Station 15 undo',CYBER_ATTACK:'Ransomware drill',RESTORE:'Production restored',
+  CONVEYOR_FAULT:'Conveyor fault',CONVEYOR_RESTORED:'Conveyor back up',START:'Run started',PAUSE:'Paused',RESUME:'Resumed',CONFIG_SAVED:'Settings saved'};
+const eventLabel=t=>EVENT_LABELS[t]||String(t||'');
 function eventHistory(){
-  return '<div class="panel"><h2>Event history</h2><p class="small muted">Newest first · Chicago time</p><div class="history-scroll"><table><caption class="visually-hidden">Production events, newest first</caption>'+
+  const all=state.events||[],group=EVENT_GROUPS.find(g=>g[0]===hist.group)||EVENT_GROUPS[0];
+  let rows=all.filter(ev=>group[2](ev.type));
+  if(hist.oldest)rows=rows.slice().reverse();
+  const chips=EVENT_GROUPS.map(([k,label,f])=>'<button type="button" class="hist-chip'+(hist.group===k?' on':'')+'" data-action="histGroup" data-arg="'+k+'" aria-pressed="'+(hist.group===k)+'">'+
+    label+' <span class="hist-count">'+all.filter(ev=>f(ev.type)).length+'</span></button>').join('');
+  return '<div class="panel"><div class="hist-head"><div><h2>Event history</h2><p class="small muted">Chicago time · '+rows.length+' of '+all.length+' events</p></div>'+
+    '<button type="button" class="hist-sort" data-action="histSort" aria-label="Sort by time, currently '+(hist.oldest?'oldest':'newest')+' first">'+
+    '<span class="hist-arrow'+(hist.oldest?' up':'')+'" aria-hidden="true"></span>'+(hist.oldest?'Oldest first':'Newest first')+'</button></div>'+
+    '<div class="hist-chips" role="group" aria-label="Filter events">'+chips+'</div>'+
+    '<div class="history-scroll"><table><caption class="visually-hidden">Production events, '+(hist.oldest?'oldest':'newest')+' first</caption>'+
     '<thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Details</th></tr></thead><tbody>'+
-    (state.events.length?state.events.map(ev=>'<tr><td class="num">'+esc(eventTime(ev.time))+'</td><td>'+esc(ev.type)+'</td><td>'+esc(ev.details)+'</td></tr>').join(''):'<tr><td colspan="3" class="muted">No events yet in this run.</td></tr>')+
+    (rows.length?rows.map(ev=>'<tr><td class="num">'+esc(eventTime(ev.time))+'</td><td><span class="ev-tag ev-'+(EVENT_GROUPS.slice(1).find(g=>g[2](ev.type))?.[0]||'other')+'">'+esc(eventLabel(ev.type))+'</span></td><td>'+
+      esc(String(ev.details||'').replace(/: GOOD$/,': Good'))+'</td></tr>').join(''):
+      '<tr><td colspan="3" class="muted">'+(all.length?'No '+esc(group[1].toLowerCase())+' events in this run yet.':'No events yet in this run.')+'</td></tr>')+
     '</tbody></table></div></div>';
 }
 function announce(text){const live=document.getElementById('sr-live');if(live&&live.textContent!==text)live.textContent=text;}

@@ -288,8 +288,14 @@ function attack(){if(confirm('Trigger the ransomware simulation on ALL connected
 function restore(){return command('restore');}
 function pause(){if(confirm('Pause production on ALL screens?\n\nThe run timer, batch releases and every station pad stop until you press Resume Production.'))return command('pause');}
 // Station 15 quality log (instructor). The entry choices live here so the live OEE view can redraw every second.
-const qc={model:'T',spare:false};
-async function logQuality(result){if(await command('quality',{model:qc.model,spare:qc.spare,result}))qc.spare=false;render();}
+// No model is preselected: the instructor picks one for every vehicle, so a run of the same
+// model can't be logged by tapping Good/NG over and over.
+const qc={model:null,spare:false};
+async function logQuality(result){
+  if(!qc.model)return;
+  if(await command('quality',{model:qc.model,spare:qc.spare,result})){qc.model=null;qc.spare=false;}
+  render();
+}
 function qcUndo(){const last=(state.quality||[]).at(-1);if(last&&confirm('Remove the last Station 15 entry (#'+last.n+', Model '+last.model+', '+(last.ok?'Good':'NG')+')?'))return command('qualityUndo');}
 function fault(){return command('fault');}
 function faultClear(){return command('faultClear');}
@@ -309,7 +315,8 @@ function complete6(){return command('complete6');}
 function complete1(){return command('complete1');}
 function completeSpare(){return command('completeSpare');}
 const ACTIONS={start,attack,restore,reset,pause,skipBatch,fault,faultClear,complete11,complete6,complete1,completeSpare,setTab:t=>setTab(t),
-  qcModel:m=>{qc.model=m==='A'?'A':'T';render();},qcSpare:()=>{qc.spare=!qc.spare;render();},qcGood:()=>logQuality('good'),qcNG:()=>logQuality('ng'),qcUndo};
+  qcModel:m=>{qc.model=m==='A'?'A':'T';render();},qcSpare:()=>{qc.spare=!qc.spare;render();},qcGood:()=>logQuality('good'),qcNG:()=>logQuality('ng'),qcUndo,
+  histGroup:g=>{if(EVENT_GROUPS.some(x=>x[0]===g))hist.group=g;render();},histSort:()=>{hist.oldest=!hist.oldest;render();}};
 document.addEventListener('click',e=>{
   const b=e.target.closest('button[data-action]');
   if(!b||b.disabled||!Object.prototype.hasOwnProperty.call(ACTIONS,b.dataset.action))return;
