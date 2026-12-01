@@ -711,13 +711,17 @@ button.hist-chip.on{background:var(--navy);color:#fff}
 .tt-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .tt-phase{font-size:clamp(.95rem,.75rem + .5vw,1.15rem);font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--tt-ink);white-space:nowrap}
 .tt-num{font-size:clamp(2.4rem,1.6rem + 2.4vw,3.4rem);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;color:var(--tt)}
-.tt-track{position:relative;height:18px;margin-top:8px;border-radius:9px;background:rgba(20,40,61,.08);overflow:hidden}
-.tt-fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--tt);border-radius:9px;transition:width .25s linear,background-color .3s}
-.tt-mark{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 0 1px rgba(20,40,61,.25)}
-.tt-labels{position:relative;height:20px;margin-top:4px;font-size:13px;font-weight:700;color:var(--muted-strong);font-variant-numeric:tabular-nums}
-.tt-labels span{position:absolute;top:0;white-space:nowrap}
-.tt-labels .tt-l-cycle{transform:translateX(calc(-100% - 6px))}
-.tt-labels .tt-l-takt{transform:translateX(6px)}
+.tt-track{position:relative;height:18px;margin-top:10px;border-radius:4px;background:rgba(20,40,61,.08)}
+.tt-fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--tt);border-radius:4px;transition:width .25s linear,background-color .3s}
+.tt-mark{position:absolute;top:-4px;bottom:-6px;width:3px;margin-left:-1.5px;border-radius:2px;box-shadow:0 0 0 2px rgba(255,255,255,.95)}
+.tt-mark.tt-cycle{background:#d08a00}
+.tt-mark.tt-takt{background:var(--danger)}
+.tt-labels{position:relative;height:20px;margin-top:6px;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+.tt-labels.stagger{height:38px}
+.tt-labels span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.tt-labels .tt-l-cycle{color:#9a5b00}
+.tt-labels .tt-l-takt{color:var(--danger)}
+.tt-labels.stagger .tt-l-takt{top:18px}
 .tt-alert{margin:6px 0 0!important;height:40px;display:flex;align-items:center;justify-content:center;padding:0 12px;border-radius:10px;
   font-size:clamp(.95rem,.8rem + .45vw,1.15rem);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--tt-bg);color:var(--tt-ink)}
 .takt-timer.is-line.phase-over .tt-alert{background:var(--danger);color:#fff;letter-spacing:.02em;animation:tt-blink 1s steps(2,jump-none) infinite}
