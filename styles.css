@@ -653,3 +653,14 @@ nav#tabs button.active{background:var(--navy);color:#fff;box-shadow:inset 0 1px 
 @keyframes conveyor-stall{0%,70%,100%{transform:rotate(0)}80%{transform:rotate(18deg)}90%{transform:rotate(-12deg)}}
 .station-screen .fault-screen{width:100%;height:100%;min-height:0}
 @media(prefers-reduced-motion:reduce){.fault-icon i{animation:none!important}}
+
+/* Resume icon: a bar plus a play triangle, drawn as a mask (one clip-path cannot draw two shapes). */
+.icon-resume::before{clip-path:none;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Crect x='0.5' y='1' width='2.4' height='10' rx='0.6'/%3E%3Cpath d='M4.6 1.2 11.4 6 4.6 10.8z'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Crect x='0.5' y='1' width='2.4' height='10' rx='0.6'/%3E%3Cpath d='M4.6 1.2 11.4 6 4.6 10.8z'/%3E%3C/svg%3E") center/contain no-repeat}
+
+/* Optional special orders on the standard runs. */
+.specials-choice{flex-basis:100%;display:flex;align-items:center;gap:10px;margin-top:4px;padding:10px 12px;border-radius:12px;background:rgba(165,25,45,.04);box-shadow:inset 0 0 0 1px rgba(165,25,45,.15)}
+.specials-choice input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--danger)}
+.specials-choice label{margin:0;font-weight:700;cursor:pointer}
+.specials-choice small{font-weight:600;color:var(--muted)}

@@ -359,3 +359,12 @@ Heijunka releases keep going, but every station shows a "Conveyor fault" hold sc
 cannot complete work until **Conveyor back up** is pressed. The time counts as unplanned
 downtime (orange in the chart and uptime bar). Ransomware and Pause are refused during a fault.
 `db/conveyor-fault.sql` (applied 2026-12-01), test `tests/conveyor-fault.sql`.
+
+## Special orders optional; 7.5-minute releases
+
+Standard runs (40 / 20 min) have **no special orders** unless "Add special orders (spare
+tire) to this run" is ticked (config `specials: true` → 8 / 4 Model T spare-tire orders).
+Advanced runs start at 0 special orders; the instructor sets the count. The 40-minute run
+releases a packet of 6 every 7:30 (0:00, 7:30, 15:00, 22:30, 30:00). The instructor screen
+recomputes the plan from the saved config. `db/specials-optional.sql` (applied 2026-12-01),
+test `tests/specials-optional.sql`.

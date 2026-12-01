@@ -7,7 +7,7 @@ let scheduleDraft=null,scheduleGeneration=null,advancedOpen=null;
 const editedScheduleFields=new WeakSet();
 function runPlan(minutes=40){
   return Number(minutes)===20?{runMinutes:20,totalOrders:15,batchSize:4,batchCount:4,intervalSeconds:300,spareCount:4}:
-    {runMinutes:40,totalOrders:30,batchSize:6,batchCount:5,intervalSeconds:480,spareCount:8};
+    {runMinutes:40,totalOrders:30,batchSize:6,batchCount:5,intervalSeconds:450,spareCount:8};
 }
 // Mirrors kanban_private.plan_for in the database exactly:
 // takt = cycle time / OEE; orders = floor(run time / takt) so the line never overproduces;
@@ -18,7 +18,11 @@ function customPlan(minutes,oee,batchSize,special=null){
     intervalSeconds:intervalMs/1000,spareCount:special??Math.floor(total*4/15),custom:true,oee,cycleSeconds:CYCLE_SECONDS,taktSeconds:taktMs/1000,
     specialGapSeconds:SPECIAL_GAP_SECONDS,specialGap:Math.ceil(SPECIAL_GAP_SECONDS*1000/taktMs)};
 }
-function planForConfig(c){return c?.mode==='custom'?customPlan(Number(c.runMinutes),Number(c.oee),Number(c.batchSize),c.specialCount??null):runPlan(c?.runMinutes);}
+// Standard runs have no special orders unless the instructor ticks "Add special orders".
+function planForConfig(c){
+  if(c?.mode==='custom')return customPlan(Number(c.runMinutes),Number(c.oee),Number(c.batchSize),c.specialCount??null);
+  const p=runPlan(c?.runMinutes);return c?.specials===true?p:{...p,spareCount:0};
+}
 // Special orders: mirrors kanban_private.special_slots. Order k aims at the middle of its share
 // of the run, then takes the nearest eligible order (models A, T or both) at least `gap` orders
 // after the previous special order; ties go to the earlier order. null when they do not fit.
@@ -37,9 +41,11 @@ function maxSpecial(seq,models,gap){
   for(let m=[...seq].filter(x=>models.includes(x)).length;m>=1;m--)if(specialSlots(seq,models,m,gap))return m;
   return 0;
 }
-function defaultSpecial(sequence,plan){return Math.min(Math.floor(plan.totalOrders*4/15),maxSpecial(sequence,'T',plan.specialGap));}
+// Special orders start at 0; the instructor adds them deliberately.
+function defaultSpecial(){return 0;}
 function intervalMsOf(plan){return plan.intervalMs??plan.intervalSeconds*1000;}
-function currentPlan(){return state?.schedule||planForConfig(state?.config);}
+// The instructor's state carries the config: recompute from it (the stored schedule may predate a rule change).
+function currentPlan(){return state?.config?planForConfig(state.config):state?.schedule||planForConfig(null);}
 function fmtClock(ms){const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
 function releaseLabel(ms){return ms%60000===0?'Minute '+ms/60000:'at '+fmtClock(ms);}
 function batchSizes(plan){return Array.from({length:plan.batchCount},(_,b)=>Math.min(plan.batchSize,plan.totalOrders-b*plan.batchSize));}
@@ -58,7 +64,7 @@ function getScheduleDraft(){
     const c=savedSchedule(),custom=c.mode==='custom';
     scheduleDraft={runMinutes:custom?'40':String(c.runMinutes),tCount:String(c.tCount),aCount:String(c.aCount),pattern:c.pattern,
       custom,cMinutes:String(custom?c.runMinutes:40),oee:String(c.oee??75),batchSize:String(c.batchSize??6),
-      specialCount:c.specialCount==null?'':String(c.specialCount),specialModels:c.specialModels||'T'};
+      specialCount:c.specialCount==null?'':String(c.specialCount),specialModels:c.specialModels||'T',specials:c.specials===true};
     scheduleGeneration=state.generation;scheduleEdited=false;
     if(advancedOpen===null)advancedOpen=custom;
   }
@@ -105,7 +111,7 @@ function checkSchedule(d=getScheduleDraft()){
   const sequence=pattern.repeat(total).slice(0,total);
   const actualT=[...sequence].filter(x=>x==='T').length;
   if(actualT!==tCount)return {field:'mix-pattern',error:'This pattern produces '+actualT+' T and '+(total-actualT)+' A. Change it to match your chosen mix.'};
-  if(!d.custom)return {config:{runMinutes:plan.runMinutes,tCount,aCount,pattern},sequence,plan};
+  if(!d.custom)return {config:{runMinutes:plan.runMinutes,tCount,aCount,pattern,...(d.specials?{specials:true}:{})},sequence,plan:d.specials?plan:{...plan,spareCount:0}};
   if(d.specialCount==='')d.specialCount=String(defaultSpecial(sequence,plan));
   if(!/^\d{1,2}$/.test(d.specialCount))return {field:'adv-special',error:'Enter a whole number of special orders.'};
   if(!['T','A','AT'].includes(d.specialModels))return {field:'adv-model-T',error:'Choose Model T, Model A or both for special orders.'};
@@ -212,7 +218,9 @@ function settingsPanel(){
   return '<section class="panel schedule-panel"><form id="schedule-form" method="post" aria-labelledby="schedule-heading">'+
     '<fieldset '+(locked?'disabled':'')+'><legend id="schedule-heading">Production run &amp; demand mix</legend>'+
     '<fieldset class="run-options" '+(d.custom?'disabled':'')+'><legend>Run length</legend>'+[40,20].map(m=>'<div class="run-choice"><input id="run-'+m+'" type="radio" name="runMinutes" value="'+m+'" '+(!d.custom&&Number(d.runMinutes)===m?'checked ':'')+'aria-describedby="run-help"><label for="run-'+m+'">'+m+' minutes'+(m===40?' · 30 orders (default)':' · 15 orders')+'</label></div>').join('')+
-    (d.custom?'<span class="custom-badge">Advanced run active</span>':'')+'</fieldset>'+
+    (d.custom?'<span class="custom-badge">Advanced run active</span>':
+      '<div class="specials-choice"><input type="checkbox" id="run-specials"'+(d.specials?' checked':'')+'><label for="run-specials">Add special orders (spare tire) to this run</label>'+
+      '<small>'+(Number(d.runMinutes)===20?'4':'8')+' Model T orders, spread evenly · off by default</small></div>')+'</fieldset>'+
     '<p id="run-help" class="small muted">'+(d.custom?'Turn off advanced settings to choose a standard run length.':'Changing run length loads its default mix. You can then edit the quantities and pattern.')+'</p>'+
     // Advanced settings (beta): a quiet text link that expands the takt-based options.
     '<button type="button" id="adv-toggle" class="link-button" aria-expanded="'+(advancedOpen?'true':'false')+'" aria-controls="adv-panel" ><span class="link-text">Advanced settings</span><span class="beta-tag">BETA</span></button>'+
@@ -309,6 +317,7 @@ document.addEventListener('change',e=>{
     else{const c=Number(d.runMinutes)===20?SHORT_SCHEDULE:DEFAULT_SCHEDULE;Object.assign(d,{tCount:String(c.tCount),aCount:String(c.aCount),pattern:c.pattern});}
     rerenderScheduleForm('adv-use');return;
   }
+  if(e.target.id==='run-specials'){getScheduleDraft().specials=e.target.checked;scheduleEdited=true;return;}
   if(e.target.name==='specialModels'){
     const d=getScheduleDraft();d.specialModels=e.target.value;scheduleEdited=true;clearScheduleErrors();
     if(ensureCustom(e.target.id))return;
