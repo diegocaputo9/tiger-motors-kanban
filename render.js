@@ -17,7 +17,7 @@ function dashboard(){
   const spares=state.orders.filter(o=>o.spare).length;
   const running=state.start!==null;
   const ransomActive=state.attack&&!isPaused();
-  const facts=[['',plan.runMinutes+' min'],['',plan.totalOrders+' vehicles'],['',t+' T / '+a+' A'],['',spares+' special'],['',plan.batchSize+' cards every '+fmtClock(intervalMsOf(plan))]];
+  const facts=[['',plan.runMinutes+' min'],['',plan.totalOrders+' vehicles'],['',t+' T / '+a+' A'],...(spares?[['',spares+' special']]:[]),['',plan.batchSize+' cards every '+fmtClock(intervalMsOf(plan))]];
   if(plan.custom)facts.push(['beta','OEE '+plan.oee+'% · takt '+(+plan.taktSeconds).toFixed(1).replace(/\.0$/,'')+' s']);
   const controls='<section class="panel run-panel"><div class="run-head"><h2>Instructor dashboard</h2><ul class="run-facts" aria-label="Run plan">'+
     facts.map(([cls,f])=>'<li'+(cls?' class="'+cls+'"':'')+'>'+f+'</li>').join('')+'</ul></div>'+
