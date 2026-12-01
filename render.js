@@ -10,7 +10,7 @@ function dashboard(){
   const t=state.orders.filter(o=>o.model==='T').length,a=state.orders.length-t;
   const spares=state.orders.filter(o=>o.spare).length;
   const running=state.start!==null;
-  const controls='<section class="panel"><h2>Instructor dashboard</h2><p>'+plan.runMinutes+'-minute run · '+plan.totalOrders+' vehicles · '+t+' T / '+a+' A · '+spares+' Model T spare tire options · '+(plan.runMinutes===20?'4 / 4 / 4 / 3':'6')+' orders every '+plan.intervalSeconds+' seconds</p>'+
+  const controls='<section class="panel"><h2>Instructor dashboard</h2><p>'+plan.runMinutes+'-minute run · '+plan.totalOrders+' vehicles · '+t+' T / '+a+' A · '+spares+' Model T spare tire options · '+batchSizes(plan).join(' / ')+' orders, one packet every '+fmtClock(intervalMsOf(plan))+planFacts(plan)+'</p>'+
     '<div class="control-groups"><div class="row" role="group" aria-label="Run controls">'+
     btn('START TIMED RUN','start()','primary',running)+btn('RESTORE PRODUCTION','restore()','success',!state.attack)+
     '</div><div class="row risk-controls" role="group" aria-label="Disruptive actions"><span class="risk-label">Disruptive</span>'+
@@ -26,7 +26,7 @@ function dashboard(){
   const note='<p class="startup-note">Stations 6 and 1 each begin with one Model T starter job. After those starters, further work follows pacemaker pulls.</p>';
   // During a run the settings are locked, so show a one-line summary and keep live numbers near the controls.
   const c=state.config||{};
-  const summary='<section class="panel settings-summary"><h2>Run settings</h2><p><b>'+plan.runMinutes+' min</b> · '+plan.totalOrders+' orders · '+
+  const summary='<section class="panel settings-summary"><h2>Run settings'+(plan.custom?' <span class="beta-tag">ADVANCED · BETA</span>':'')+'</h2><p><b>'+plan.runMinutes+' min</b> · '+plan.totalOrders+' orders'+planFacts(plan).replace(' · beta','')+' · packets of '+plan.batchSize+' every '+fmtClock(intervalMsOf(plan))+' · '+
     esc(c.tCount??t)+' T / '+esc(c.aCount??a)+' A · pattern <b class="pattern-chip">'+esc(c.pattern||'—')+'</b></p>'+
     '<p class="small muted">Locked while production runs. Reset Run to change them; saved settings stay selected.</p></section>';
   return (state.attack?'<div class="incident" role="status"><b>SIMULATED RANSOMWARE ACTIVE</b> — All station work and the production clock are paused. Use Restore Production to resume.</div>':'')+
@@ -96,11 +96,11 @@ function station(n){
 function heijunka(){
   const plan=currentPlan();
   const legend='<p class="heijunka-legend"><span class="order-key a">A</span> Model A <span class="order-key t">T</span> Model T <span class="order-key released">◻</span> Released, in progress <span class="order-key done">✓</span> Completed at Station 11</p>';
-  return '<div class="panel"><h2>Heijunka schedule</h2><p>'+scheduleHelp(plan)+'</p>'+legend+Array.from({length:plan.batchCount},(_,b)=>{
+  return '<div class="panel"><h2>Heijunka schedule'+(plan.custom?' <span class="beta-tag">ADVANCED · BETA</span>':'')+'</h2><p>'+scheduleHelp(plan)+planFacts(plan).replace(' · beta','')+'</p>'+legend+Array.from({length:plan.batchCount},(_,b)=>{
     const orders=state.orders.slice(b*plan.batchSize,(b+1)*plan.batchSize);
     const done=orders.filter(o=>o.status==='complete').length;
     const status=b<state.released?(done===orders.length?'COMPLETE':'RELEASED · '+done+'/'+orders.length+' done'):b===state.released&&state.start!==null?'NEXT':'WAITING';
-    return '<div class="batch'+(b===state.released&&state.start!==null?' next-batch':'')+'"><b>Batch '+(b+1)+' — Minute '+(b*plan.intervalSeconds/60)+' — '+status+'</b><div class="orders">'+
+    return '<div class="batch'+(b===state.released&&state.start!==null?' next-batch':'')+'"><b>Batch '+(b+1)+' — '+releaseLabel(b*intervalMsOf(plan))+' — '+status+'</b><div class="orders">'+
       orders.map(o=>'<div class="order '+(o.model==='T'?'t ':'')+(o.status==='complete'?'done':o.status==='released'?'released':'')+'">'+
         (o.status==='complete'?'<span class="order-check" aria-label="completed">✓</span>':'')+esc(o.id)+'<br><b>Model '+esc(o.model)+'</b><br>'+
         (o.spare?'SPARE'+(o.option==='ready'?' ✓':''):'Standard')+'</div>').join('')+'</div></div>';

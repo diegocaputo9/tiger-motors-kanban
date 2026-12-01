@@ -284,3 +284,21 @@ stay `Inventory`, so existing links keep working). New runs start S1 and S2 with
 Station 11 by model, starting at 0 (`db/supermarket-start-stock.sql`; tests in
 `tests/supermarkets.sql` and `tests/full-runs-stock.sql`). The live room picks up
 the new starting stock at its next Reset Run.
+
+## Advanced settings (beta): takt-based runs
+
+Under "Production run & demand mix", the quiet **Advanced settings (BETA)** link
+expands a planner. With "Use advanced settings for this run" on, the instructor sets
+run time (5–90 min), OEE (50–100 %) and Heijunka packet size (1–10 cards):
+
+- Cycle time is fixed at **60 s** (not adjustable for now).
+- **Takt time = cycle time ÷ OEE** (60 s at 80 % → 75 s).
+- **Orders = run time ÷ takt time, rounded down**, so the line is never scheduled to
+  overproduce; the T/A quantities must total that number.
+- One packet is released every **packet size × takt time**; the last packet may be
+  smaller and is always released inside the run.
+
+A live mini Heijunka box shows each packet's release time and card order (spare-tire
+orders marked) while fields are edited. The database computes the same plan
+(`kanban_private.plan_for`, `db/custom-runs.sql`, tested by `tests/custom-runs.sql`);
+the 40- and 20-minute presets are unchanged. Turning the switch off returns to them.

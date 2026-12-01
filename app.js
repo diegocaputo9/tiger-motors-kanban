@@ -151,7 +151,7 @@ function countdown(){
 }
 function nextBatchMs(){
   const plan=currentPlan(),now=state.attack?state.attackStart:serverNow();
-  return Math.max(0,state.released*plan.intervalSeconds*1000-(now-state.start-state.paused));
+  return Math.max(0,state.released*intervalMsOf(plan)-(now-state.start-state.paused));
 }
 function formatMMSS(ms){return String(Math.floor(ms/60000)).padStart(2,'0')+':'+String(Math.floor(ms%60000/1000)).padStart(2,'0');}
 function serverNow(){return serverEpoch+performance.now()-clockAnchor;}
