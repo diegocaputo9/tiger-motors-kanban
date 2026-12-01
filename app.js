@@ -191,6 +191,8 @@ function updateClocks(){
   // Live OEE redraws once a second (availability and the target line move with time).
   const sec=Math.floor(now/1000);
   if(tab==='OEE'&&state&&sec!==lastOeeSecond){lastOeeSecond=sec;render();}
+  const skip=el('skip-batch');
+  if(skip){skip.hidden=!canSkip();skip.disabled=busy||!online;}
   const big=el('station-countdown');
   if(big&&state){
     const ms=nextBatchMs(),text=!online?'--:--':formatMMSS(ms);
@@ -199,7 +201,7 @@ function updateClocks(){
   }
 }
 function btn(label,action,cls='',disabled=false){
-  const admin=/^(start|attack|restore|reset|pause|qcGood|qcNG|qcUndo)\(/.test(action);
+  const admin=/^(start|attack|restore|reset|pause|skipBatch|qcGood|qcNG|qcUndo)\(/.test(action);
   if(admin&&role!=='instructor')return '';
   const mutation=admin||/^complete/.test(action);
   const blocked=disabled||(mutation&&(!online||busy));
@@ -288,11 +290,19 @@ function pause(){if(confirm('Pause production on ALL screens?\n\nThe run timer, 
 const qc={model:'T',spare:false};
 async function logQuality(result){if(await command('quality',{model:qc.model,spare:qc.spare,result}))qc.spare=false;render();}
 function qcUndo(){const last=(state.quality||[]).at(-1);if(last&&confirm('Remove the last Station 15 entry (#'+last.n+', Model '+last.model+', '+(last.ok?'Good':'NG')+')?'))return command('qualityUndo');}
+function canSkip(){return role==='instructor'&&!!state&&state.start!==null&&!state.attack&&state.released<currentPlan().batchCount;}
+function skipBatch(){
+  if(!canSkip()||busy||!online)return;
+  const ms=nextBatchMs(),n=state.released+1;
+  if(confirm('Skip ahead to batch '+n+'?\n\nThis jumps the run clock forward '+formatMMSS(ms)+' and releases batch '+n+' on every screen right now. '+
+    'Stations keep their current work.\n\nFor demos and testing only: do not use it during a live production run with participants, because it changes the run timing and the results.'))
+    return command('skip');
+}
 function complete11(){return command('complete11');}
 function complete6(){return command('complete6');}
 function complete1(){return command('complete1');}
 function completeSpare(){return command('completeSpare');}
-const ACTIONS={start,attack,restore,reset,pause,complete11,complete6,complete1,completeSpare,setTab:t=>setTab(t),
+const ACTIONS={start,attack,restore,reset,pause,skipBatch,complete11,complete6,complete1,completeSpare,setTab:t=>setTab(t),
   qcModel:m=>{qc.model=m==='A'?'A':'T';render();},qcSpare:()=>{qc.spare=!qc.spare;render();},qcGood:()=>logQuality('good'),qcNG:()=>logQuality('ng'),qcUndo};
 document.addEventListener('click',e=>{
   const b=e.target.closest('button[data-action]');

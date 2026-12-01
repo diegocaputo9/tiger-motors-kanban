@@ -338,3 +338,15 @@ Test: `tests/quality-oee.sql` (random fixture, rolls back).
 
 The instructor dashboard uses one toolbar line (Start run, Pause, Resume | Ransomware drill,
 Reset run) and a single joined metrics strip.
+
+## Skip to next release (demos and testing)
+
+The Batch schedule chip has a fast-forward button (instructor only, while running and not
+paused). After a confirmation it jumps the run clock to the next Heijunka release by reducing
+the `paused` offset, so the batch is released on every screen at once. Real timestamps used by
+Live OEE are not changed. Do not use it in a live production run with participants.
+`db/skip-to-release.sql` (applied 2026-12-01), test `tests/skip-to-release.sql`.
+
+Station cards no longer show the TM-/K- card numbers. The Supermarkets view is marked BETA:
+counts are calculated, not scanned, so withdrawals at the start of a Station 6/11 cycle and
+arrival in Finished goods are not observed.

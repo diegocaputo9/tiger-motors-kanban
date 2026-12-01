@@ -85,7 +85,7 @@ function station(n){
     const m=o.model==='A'?'A':'T';
     const [width,height]=IMAGE_SIZE[n][m];
     work='<div class="station-work"><div class="build-details">'+
-      '<p class="muted">'+(n==='11'?'NOW BUILDING':'CURRENT KANBAN')+' · <span class="card-id">'+esc(o.id)+'</span></p>'+
+      '<p class="muted">'+(n==='11'?'NOW BUILDING':'CURRENT KANBAN')+'</p>'+
       modelBadge(m)+doneCounter(n)+
       '<p class="build-option '+(n==='11'&&o.spare?'required':'')+'">'+
       (o.startup?'Initial Model T starter job':n==='11'&&o.spare?'<span class="spare-flag">⚠ SPARE TIRE REQUIRED</span>':'Standard build')+'</p></div>'+
@@ -125,14 +125,16 @@ function finishedGoods(){
 }
 function inventory(){
   const fg=finishedGoods(),row=(name,v,cls='')=>'<tr class="'+cls+'"><th scope="row">'+name+'</th><td class="num">'+esc(v.A)+'</td><td class="num">'+esc(v.T)+'</td></tr>';
-  return '<div class="panel"><h2>Supermarkets</h2><table class="stock-table"><caption class="visually-hidden">Units in each supermarket and finished goods</caption>'+
+  return '<div class="panel"><h2>Supermarkets <span class="beta-tag">BETA</span></h2>'+
+    '<p class="beta-note"><b>These counts are calculated, not measured.</b> Until the app is connected to the scanners it cannot see when a part actually leaves a supermarket '+
+    '(the moment a Station 6 or Station 11 cycle starts), and it cannot confirm that a vehicle completed at Station 11 has reached Finished goods. Use the numbers as a guide, not a physical count.</p><table class="stock-table"><caption class="visually-hidden">Units in each supermarket and finished goods</caption>'+
     '<thead><tr><th scope="col">Location</th><th scope="col"><span class="model-dot a"></span>Model A</th><th scope="col"><span class="model-dot t"></span>Model T</th></tr></thead><tbody>'+
     row('S1',state.inventory.S1)+row('S2',state.inventory.S2)+row('Finished goods',fg,'fg-row')+'</tbody></table>'+
     '<p>Each run starts with 2 Model A and 5 Model T in S1 and in S2. Finished goods start at 0 and count vehicles completed at Station 11.</p></div>';
 }
 function spare(){
   const q=state.spares.find(x=>x.status==='open');
-  const work=q?'<div class="station-work"><div class="build-details"><p class="muted">CURRENT SPARE · <span class="card-id">'+esc(q.id)+'</span></p><div class="build-model">SPARE TIRE</div>'+
+  const work=q?'<div class="station-work"><div class="build-details"><p class="muted">CURRENT SPARE</p><div class="build-model">SPARE TIRE</div>'+
     doneCounter('Spare')+'<p class="build-option">Model '+(q.model==='A'?'A':'T')+' special order</p></div>'+
     '<figure class="build-preview"><img alt="Spare tire with black tread, blue rim and orange center" src="assets/spare-tire.png?v=640" width="640" height="640" decoding="async"></figure></div>':
     '<div class="station-work empty-work"><div><h3>Ready for the next spare</h3><p>Waiting for Model T option order</p>'+(state.start===null?'':doneCounter('Spare'))+'</div></div>';
@@ -166,7 +168,7 @@ function render(){
   const nav=document.getElementById('tabs');
   nav.hidden=role!=='instructor';
   const views=role==='instructor'?TABS:[allowedTab];
-  const navHTML=views.filter(Boolean).map(t=>'<button type="button" class="'+(tab===t?'active':'')+'" data-action="setTab" data-arg="'+esc(t)+'"'+(tab===t?' aria-current="page"':'')+'>'+esc(viewLabel(t))+(t==='OEE'?'<span class="tab-beta" aria-label="beta">BETA</span>':'')+'</button>').join('');
+  const navHTML=views.filter(Boolean).map(t=>'<button type="button" class="'+(tab===t?'active':'')+'" data-action="setTab" data-arg="'+esc(t)+'"'+(tab===t?' aria-current="page"':'')+'>'+esc(viewLabel(t))+(t==='OEE'||t==='Inventory'?'<span class="tab-beta" aria-label="beta">BETA</span>':'')+'</button>').join('');
   if(navHTML!==renderedTabs){nav.innerHTML=navHTML;renderedTabs=navHTML;}
   // busy/online only disable the fieldset; keep the form (and the cursor) while typing.
   const scheduleState=JSON.stringify({state,tab,role});

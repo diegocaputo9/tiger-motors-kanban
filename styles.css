@@ -607,3 +607,29 @@ nav#tabs button{position:relative}
 .tiles .tile-link:hover{background:rgba(20,100,164,.1)!important;box-shadow:inset 1px 0 0 var(--hair)!important}
 .tiles .tile-link::after{content:"BETA";position:absolute;top:8px;right:8px;padding:1px 5px;border-radius:999px;font-size:9px;font-weight:800;letter-spacing:.08em;color:#7a3e00;background:#ffe3b8}
 @media(max-width:700px){.tiles .tile{flex-basis:33%}.tiles .tile+.tile{box-shadow:inset 1px 0 0 var(--hair),inset 0 1px 0 var(--hair)}}
+
+/* Batch schedule chip: a fast-forward button on the right (instructor, demos/testing only). */
+.batch-chip{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.batch-chip>div{min-width:0}
+.skip-button{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:0;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;
+  background:rgba(255,255,255,.75);color:var(--primary);box-shadow:inset 0 1px 0 #fff,0 0 0 1px rgba(20,100,164,.25),0 3px 10px rgba(20,40,61,.1)}
+.skip-button i{display:block;width:11px;height:14px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
+.skip-button:hover:not(:disabled){background:#fff;box-shadow:inset 0 1px 0 #fff,0 0 0 1px rgba(20,100,164,.45),0 5px 14px rgba(20,100,164,.18)}
+.skip-button:disabled{background:rgba(255,255,255,.5)!important;color:#8a9aab!important}
+.station-screen .skip-button{width:38px;height:38px;min-height:38px}
+.clock-chip.overtime .skip-button{color:#b0182b}
+
+/* Supermarkets beta note. */
+.beta-note{margin:4px 0 14px;padding:10px 12px;border-radius:10px;background:#fff7e6;color:#5c3d00;font-size:14px;line-height:1.5}
+
+/* New look on every screen (station tabs included): visual only, no size changes,
+   so the iPad station layouts keep their exact positions. */
+#connection::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;vertical-align:1px;background:#1f9d5c;box-shadow:0 0 0 3px rgba(31,157,92,.18)}
+#connection.disconnected::before{background:#c27a00;box-shadow:0 0 0 3px rgba(194,122,0,.2)}
+body:not(.station-screen) #connection::before{margin-right:0}
+#connection{background:#e6f4ec;color:#145a38}
+nav#tabs button{background:transparent;color:var(--muted-strong);border-radius:999px;font-weight:600}
+nav#tabs button:hover{background:rgba(20,40,61,.06);color:var(--ink)}
+nav#tabs button.active{background:var(--navy);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 4px 12px rgba(20,40,61,.2)}
+.station-panel{border:1px solid rgba(20,40,61,.09);border-radius:18px;box-shadow:0 1px 2px rgba(20,40,61,.04),0 8px 24px rgba(20,40,61,.05)}
+.station-screen .clock-chip{border-radius:14px}
