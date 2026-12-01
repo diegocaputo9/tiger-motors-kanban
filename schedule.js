@@ -146,7 +146,7 @@ function spareFlags(sequence,plan,cfg){
 // Small Heijunka box: one row per packet with its release time and the cards in order.
 function miniHeijunka(sequence,plan,cfg){
   const interval=intervalMsOf(plan),spares=spareFlags(sequence,plan,cfg);
-  return '<div class="mini-heijunka" role="img" aria-label="Heijunka preview: '+plan.batchCount+' packets">'+batchSizes(plan).map((n,b)=>
+  return '<div class="mini-heijunka" role="img" data-key="'+sequence+'|'+plan.batchSize+'|'+interval+'" aria-label="Heijunka preview: '+plan.batchCount+' packets">'+batchSizes(plan).map((n,b)=>
     '<div class="mini-batch"><span class="mini-time"><b>'+(b+1)+'</b> '+fmtClock(b*interval)+'</span><span class="mini-cards">'+
     [...sequence.slice(b*plan.batchSize,b*plan.batchSize+n)].map((m,i)=>'<i class="mini-card '+(m==='T'?'t':'a')+(spares[b*plan.batchSize+i]?' spare':'')+'">'+m+'</i>').join('')+
     '</span></div>').join('')+'</div>';
@@ -169,9 +169,32 @@ function specialFacts(d,p){
   return '<div><dt>Special spacing</dt><dd>'+p.specialGap+'+ <small>orders · ≥'+SPECIAL_GAP_SECONDS+' s</small></dd></div>'+
     '<div><dt>Max special</dt><dd>'+max+'</dd></div>';
 }
+// When more special orders are asked for than fit, keep showing the preview with the
+// maximum that fits, so the dots never disappear while the count is being changed.
+function previewResult(result,d){
+  if(result.sequence||result.field!=='adv-special'||!/^\d{1,2}$/.test(d.specialCount))return {result};
+  const base=checkSchedule({...d,specialCount:'0'});if(!base.sequence)return {result};
+  const max=maxSpecial(base.sequence,d.specialModels,base.plan.specialGap);
+  return {result:checkSchedule({...d,specialCount:String(max)}),capped:max};
+}
 function previewHTML(result,d){
-  if(result.sequence)return miniHeijunka(result.sequence,result.plan,result.config);
-  return '<p class="small muted">The Heijunka preview appears when the settings and mix agree.</p>';
+  const p=previewResult(result,d);
+  if(!p.result.sequence)return '<p class="small muted">The Heijunka preview appears when the settings and mix agree.</p>';
+  return (p.capped!=null?'<p class="preview-cap">Only '+p.capped+' special orders fit '+SPECIAL_GAP_SECONDS+' s apart. Showing '+p.capped+'.</p>':'')+
+    miniHeijunka(p.result.sequence,p.result.plan,p.result.config);
+}
+function updatePreview(box,result,d){
+  const html=previewHTML(result,d),fresh=new DOMParser().parseFromString('<div>'+html+'</div>','text/html').body.firstChild;
+  const oldBox=box.querySelector('.mini-heijunka'),newBox=fresh.querySelector('.mini-heijunka');
+  if(oldBox&&newBox&&oldBox.dataset.key===newBox.dataset.key){
+    // Same cards in the same order: just move the red dots, so the change animates.
+    const oldCards=oldBox.querySelectorAll('.mini-card'),newCards=newBox.querySelectorAll('.mini-card');
+    newCards.forEach((c,i)=>oldCards[i].classList.toggle('spare',c.classList.contains('spare')));
+    const oldCap=box.querySelector('.preview-cap'),newCap=fresh.querySelector('.preview-cap');
+    if(newCap&&!oldCap)box.prepend(newCap);else if(!newCap&&oldCap)oldCap.remove();else if(newCap)oldCap.textContent=newCap.textContent;
+    return;
+  }
+  box.innerHTML=html;
 }
 function settingsPanel(){
   const d=getScheduleDraft(),result=checkSchedule(d),dp=draftPlan(d),plan=dp.plan||runPlan(40),total=plan.totalOrders;
@@ -236,7 +259,7 @@ function refreshScheduleUI(){
   const d=getScheduleDraft(),result=checkSchedule(d),dp=draftPlan(d),plan=dp.plan;
   if(el('mix-preview'))el('mix-preview').textContent=result.sequence?batchPreview(result.sequence,result.plan):'Preview appears when the mix and pattern agree.';
   if(el('adv-readout'))el('adv-readout').innerHTML=advancedReadout(d);
-  if(el('adv-preview'))el('adv-preview').innerHTML=previewHTML(result,d);
+  if(el('adv-preview'))updatePreview(el('adv-preview'),result,d);
   if(plan){
     el('mix-help').textContent=scheduleHelp(plan)+' Changing a quantity suggests a matching pattern; you can edit it.';
     el('pattern-help').textContent='Use T and A. The pattern repeats to fill '+plan.totalOrders+' orders. You may also enter the full '+plan.totalOrders+'-letter sequence.';
