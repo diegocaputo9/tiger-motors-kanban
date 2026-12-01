@@ -1,3 +1,8 @@
+-- HISTORICAL (production settings): already applied to the deployed project. Do NOT run again.
+-- Later files replace some functions defined here. Current live definitions:
+-- db/production-modes.sql (actions, state, snapshots) and db/station-completed-count.sql
+-- (station_snapshot). Inspect pg_get_functiondef before writing a new migration.
+
 -- Editable 30-vehicle model mix and a one-time starter job at Stations 6 and 1.
 create function kanban_private.validate_config(p_config jsonb) returns jsonb
 language plpgsql immutable set search_path = '' as $$

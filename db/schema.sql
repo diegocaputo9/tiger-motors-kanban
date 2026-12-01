@@ -1,3 +1,8 @@
+-- HISTORICAL (base schema): already applied to the deployed project. Do NOT run again.
+-- Later files replace some functions defined here. Current live definitions:
+-- db/production-modes.sql (actions, state, snapshots) and db/station-completed-count.sql
+-- (station_snapshot). Inspect pg_get_functiondef before writing a new migration.
+
 -- Isolated from the existing Tiger Motors learning application.
 -- Private tables have RLS and no client table grants. Browsers use only the
 -- capability-checked RPCs below; a publishable API key alone grants no room access.

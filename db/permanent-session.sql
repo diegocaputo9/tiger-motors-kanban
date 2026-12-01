@@ -1,3 +1,8 @@
+-- HISTORICAL (permanent session): already applied to the deployed project. Do NOT run again.
+-- Later files replace some functions defined here. Current live definitions:
+-- db/production-modes.sql (actions, state, snapshots) and db/station-completed-count.sql
+-- (station_snapshot). Inspect pg_get_functiondef before writing a new migration.
+
 -- One reusable production line. Existing room records and access keys are retained.
 create table kanban_private.installation (
   singleton boolean primary key default true check(singleton),

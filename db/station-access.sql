@@ -1,3 +1,8 @@
+-- HISTORICAL (station access): already applied to the deployed project. Do NOT run again.
+-- Later files replace some functions defined here. Current live definitions:
+-- db/production-modes.sql (actions, state, snapshots) and db/station-completed-count.sql
+-- (station_snapshot). Inspect pg_get_functiondef before writing a new migration.
+
 -- Apply only in the destination Kanban project. No source project changes.
 create table kanban_private.station_access (
   room_id uuid not null references kanban_private.rooms(id) on delete cascade,

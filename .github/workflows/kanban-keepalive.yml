@@ -40,3 +40,17 @@ jobs:
             --output "$response_file"
           jq --exit-status '.ok == true and (.checked_at | type == "string")' "$response_file"
           echo "Read-only database keep-alive succeeded at $(jq -r '.checked_at' "$response_file")"
+
+  workflow-renewal:
+    # GitHub disables scheduled workflows in public repositories after 60 days
+    # without repository activity. Re-enabling this workflow through the API
+    # renews that timer, so the database check keeps running between classes.
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Keep this scheduled workflow enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/kanban-keepalive.yml/enable"

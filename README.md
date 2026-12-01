@@ -57,6 +57,20 @@ When Station 11 finishes a batch before the next release, its screen shows a
 large centered countdown to the next batch (orange and pulsing in the last 30
 seconds); the digits update in place from the shared clock.
 
+The run clock turns red once elapsed time passes the 40- or 20-minute target
+(the run itself keeps going). Dashboard tiles include the Station 11 queue and
+spares completed, and any queue above three is highlighted. Heijunka marks
+released and completed orders and the next batch. History shows Chicago time in
+a scrollable table (events are stored as UTC). Switching run length after editing
+the mix asks before replacing the edits.
+
+The page sets a Content-Security-Policy (scripts and styles from this site only;
+network only to the Kanban Supabase project). There are no inline handlers or
+inline styles: buttons carry `data-action` and one listener runs an allow-list.
+All database values are escaped before rendering. Colors are CSS custom
+properties in `:root`, and the scheduled keep-alive workflow re-enables itself
+through the GitHub API so the 60-day inactivity rule does not switch it off.
+
 The Dashboard separates run controls from disruptive actions (ransomware asks for
 confirmation; reset explains what is cleared). During a run the locked settings
 form becomes a one-line summary below the live numbers. The instructor key is

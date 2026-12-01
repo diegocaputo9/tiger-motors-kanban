@@ -6,17 +6,18 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Tiger Motors">
   <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://lnlswachpjrxoaealtpd.supabase.co wss://lnlswachpjrxoaealtpd.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
   <title>Tiger Motors | Shared Digital Kanban</title>
-  <link rel="stylesheet" href="styles.css?v=20261130-batch-timer">
+  <link rel="stylesheet" href="styles.css?v=20261130-medium">
   <script src="config.js?v=20261117-spare-tire" defer></script>
   <script src="vendor/supabase-2.119.0.js" defer></script>
-  <script src="app.js?v=20261130-batch-timer" defer></script>
-  <script src="schedule.js?v=20261130-audit" defer></script>
-  <script src="render.js?v=20261130-batch-timer" defer></script>
+  <script src="app.js?v=20261130-medium" defer></script>
+  <script src="schedule.js?v=20261130-medium" defer></script>
+  <script src="render.js?v=20261130-medium" defer></script>
 </head>
 <body>
   <header><h1>Tiger Motors | Digital Heijunka &amp; Kanban</h1><div>Shared training run · touchscreen or Enter</div></header>
-  <div id="connection" role="status" aria-live="polite">Open your permanent instructor or station link.</div>
+  <div id="connection">Open your permanent instructor or station link.</div>
   <div id="messages" role="alert"></div>
   <section id="clocks" aria-label="Shared production clocks">
     <div class="clock-chip"><span>Chicago time</span><time id="wall-clock">--:--:--</time></div>
@@ -40,5 +41,6 @@
   </details>
   <nav id="tabs" aria-label="Station views"></nav>
   <main id="app"></main>
+  <div id="sr-live" class="visually-hidden" role="status" aria-live="polite"></div>
 </body>
 </html>

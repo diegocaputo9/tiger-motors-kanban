@@ -1,5 +1,10 @@
 const MODELS={"11": {"A": "assets/model_a_image.png", "T": "assets/img_11_t.png"}, "6": {"A": "assets/img_6_a.png", "T": "assets/img_6_t.png"}, "1": {"A": "assets/img_1_a.png", "T": "assets/img_1_t.png"}};
-function ransom(){return '<div class="attack"><div style="font-size:65px">🔒</div><h1>YOUR PRODUCTION SYSTEM IS LOCKED</h1><h2 style="color:#ff5368">RANSOMWARE INCIDENT — ACCESS DENIED</h2><div class="amount">$100,000 USD in Bitcoin</div><h2 style="color:#ff5368;margin-top:26px">You have 10 days or your system and history will be wiped clean.</h2></div>'}
+// Every value that comes from the database goes through escapeHTML (esc) before reaching innerHTML.
+const esc=escapeHTML;
+function ransom(){return '<div class="attack"><div class="attack-lock" aria-hidden="true">🔒</div><h1>YOUR PRODUCTION SYSTEM IS LOCKED</h1><h2 class="attack-alert">RANSOMWARE INCIDENT — ACCESS DENIED</h2><div class="amount">$100,000 USD in Bitcoin</div><h2 class="attack-alert attack-deadline">You have 10 days or your system and history will be wiped clean.</h2></div>'}
+function tile(label,value,warn=false){
+  return '<div class="tile'+(warn?' warn':'')+'"><div>'+label+'</div><div class="big">'+esc(value)+'</div>'+(warn?'<div class="tile-note">Queue building up</div>':'')+'</div>';
+}
 function dashboard(){
   const plan=currentPlan();
   const t=state.orders.filter(o=>o.model==='T').length,a=state.orders.length-t;
@@ -11,12 +16,18 @@ function dashboard(){
     '</div><div class="row risk-controls" role="group" aria-label="Disruptive actions"><span class="risk-label">Disruptive</span>'+
     btn('TRIGGER RANSOMWARE','attack()','danger',state.attack||!running)+btn('RESET RUN','reset()','outline-danger')+
     '</div></div><p class="small muted">The ransomware display is a controlled simulation. It pauses the production clock and disables station transactions. The instructor can restore production from the dashboard.</p></section>';
-  const metrics='<div class="grid">'+[['Batches released',state.released+'/'+plan.batchCount],['Vehicles processed',state.completed+'/'+plan.totalOrders],['Station 6 open',queueK(2).length],['Station 1 open',queueK(1).length],['Spare tires pending',state.spares.filter(x=>x.status==='open').length]].map(x=>'<div class="tile"><div>'+x[0]+'</div><div class="big">'+x[1]+'</div></div>').join('')+'</div>';
+  // A queue above three cards is highlighted so a bottleneck stands out during the run.
+  const q11=queue11().length,q6=queueK(2).length,q1=queueK(1).length;
+  const sparesOpen=state.spares.filter(x=>x.status==='open').length,sparesDone=state.spares.filter(x=>x.status==='done').length;
+  const metrics='<div class="grid">'+
+    tile('Batches released',state.released+'/'+plan.batchCount)+tile('Vehicles completed',state.completed+'/'+plan.totalOrders)+
+    tile('Station 11 queue',q11,q11>3)+tile('Station 6 open',q6,q6>3)+tile('Station 1 open',q1,q1>3)+
+    tile('Spares pending',sparesOpen,sparesOpen>3)+tile('Spares completed',sparesDone+'/'+spares)+'</div>';
   const note='<p class="startup-note">Stations 6 and 1 each begin with one Model T starter job. After those starters, further work follows pacemaker pulls.</p>';
   // During a run the settings are locked, so show a one-line summary and keep live numbers near the controls.
   const c=state.config||{};
   const summary='<section class="panel settings-summary"><h2>Run settings</h2><p><b>'+plan.runMinutes+' min</b> · '+plan.totalOrders+' orders · '+
-    escapeHTML(c.tCount??t)+' T / '+escapeHTML(c.aCount??a)+' A · pattern <b class="pattern-chip">'+escapeHTML(c.pattern||'—')+'</b></p>'+
+    esc(c.tCount??t)+' T / '+esc(c.aCount??a)+' A · pattern <b class="pattern-chip">'+esc(c.pattern||'—')+'</b></p>'+
     '<p class="small muted">Locked while production runs. Reset Run to change them; saved settings stay selected.</p></section>';
   return (state.attack?'<div class="incident" role="status"><b>SIMULATED RANSOMWARE ACTIVE</b> — All station work and the production clock are paused. Use Restore Production to resume.</div>':'')+
     (running?controls+metrics+summary+note:controls+settingsPanel()+note+metrics);
@@ -34,12 +45,12 @@ function stationDone(n){
 }
 function doneCounter(n){
   const count=stationDone(n),label=n==='Spare'?'Completed spares':'Completed models';
-  return '<div class="done-counter" role="status" aria-label="'+label+': '+count+'"><span>'+label+'</span><strong>'+String(count).padStart(2,'0')+'</strong></div>';
+  return '<div class="done-counter" aria-label="'+label+': '+count+'"><span>'+label+'</span><strong>'+String(count).padStart(2,'0')+'</strong></div>';
 }
 function workActions(action,enabled,remaining,label='Remaining in queue'){
   const text=action==='completeSpare'?'COMPLETE SPARE / NEXT':'COMPLETE / NEXT';
   return '<footer class="work-actions"><p>'+label+': <strong>'+remaining+'</strong></p>'+
-    '<button type="button" class="primary huge next-action" data-label="'+text+'" data-has-item="'+(enabled?1:0)+'" onclick="'+action+'()">'+text+'</button>'+
+    '<button type="button" class="primary huge next-action" data-label="'+text+'" data-has-item="'+(enabled?1:0)+'" data-action="'+action+'">'+text+'</button>'+
     '</footer>';
 }
 function updateNextButton(){
@@ -61,13 +72,14 @@ function station(n){
   const q=n==='11'?queue11():queueK(n==='6'?2:1),o=q[0];
   let work;
   if(o){
-    const [width,height]=IMAGE_SIZE[n][o.model];
+    const m=o.model==='A'?'A':'T';
+    const [width,height]=IMAGE_SIZE[n][m];
     work='<div class="station-work"><div class="build-details">'+
-      '<p class="muted">NEXT '+(n==='11'?'VEHICLE':'KANBAN')+' · <span class="card-id">'+o.id+'</span></p>'+
-      modelBadge(o.model)+doneCounter(n)+
+      '<p class="muted">'+(n==='11'?'NOW BUILDING':'CURRENT KANBAN')+' · <span class="card-id">'+esc(o.id)+'</span></p>'+
+      modelBadge(m)+doneCounter(n)+
       '<p class="build-option '+(n==='11'&&o.spare?'required':'')+'">'+
       (o.startup?'Initial Model T starter job':n==='11'&&o.spare?'<span class="spare-flag">⚠ SPARE TIRE REQUIRED</span>':'Standard build')+'</p></div>'+
-      '<figure class="build-preview"><img alt="Model '+o.model+' subassembly" src="'+MODELS[n][o.model]+
+      '<figure class="build-preview"><img alt="Model '+m+' subassembly" src="'+MODELS[n][m]+
       '" width="'+width+'" height="'+height+'" decoding="async"></figure></div>';
   }else if(n==='11'&&state.start!==null&&state.released<currentPlan().batchCount){
     // Pacemaker caught up: show the time left before the next batch, large and centered.
@@ -83,19 +95,42 @@ function station(n){
 }
 function heijunka(){
   const plan=currentPlan();
-  return '<div class="panel"><h2>Heijunka schedule</h2><p>'+scheduleHelp(plan)+'</p>'+Array.from({length:plan.batchCount},(_,b)=>'<div class="batch"><b>Batch '+(b+1)+' — Minute '+(b*plan.intervalSeconds/60)+' — '+(b<state.released?'RELEASED':'WAITING')+'</b><div class="orders">'+state.orders.slice(b*plan.batchSize,(b+1)*plan.batchSize).map(o=>'<div class="order '+(o.model==='T'?'t':'')+'">'+o.id+'<br><b>Model '+o.model+'</b><br>'+(o.spare?'SPARE':'Standard')+'</div>').join('')+'</div></div>').join('')+'</div>';
+  const legend='<p class="heijunka-legend"><span class="order-key a">A</span> Model A <span class="order-key t">T</span> Model T <span class="order-key released">◻</span> Released, in progress <span class="order-key done">✓</span> Completed at Station 11</p>';
+  return '<div class="panel"><h2>Heijunka schedule</h2><p>'+scheduleHelp(plan)+'</p>'+legend+Array.from({length:plan.batchCount},(_,b)=>{
+    const orders=state.orders.slice(b*plan.batchSize,(b+1)*plan.batchSize);
+    const done=orders.filter(o=>o.status==='complete').length;
+    const status=b<state.released?(done===orders.length?'COMPLETE':'RELEASED · '+done+'/'+orders.length+' done'):b===state.released&&state.start!==null?'NEXT':'WAITING';
+    return '<div class="batch'+(b===state.released&&state.start!==null?' next-batch':'')+'"><b>Batch '+(b+1)+' — Minute '+(b*plan.intervalSeconds/60)+' — '+status+'</b><div class="orders">'+
+      orders.map(o=>'<div class="order '+(o.model==='T'?'t ':'')+(o.status==='complete'?'done':o.status==='released'?'released':'')+'">'+
+        (o.status==='complete'?'<span class="order-check" aria-label="completed">✓</span>':'')+esc(o.id)+'<br><b>Model '+esc(o.model)+'</b><br>'+
+        (o.spare?'SPARE'+(o.option==='ready'?' ✓':''):'Standard')+'</div>').join('')+'</div></div>';
+  }).join('')+'</div>';
 }
-function inventory(){return '<div class="panel"><h2>Supermarket inventory</h2><table><tr><th>Location</th><th>Model A</th><th>Model T</th></tr>'+['S1','S2'].map(s=>'<tr><td>'+s+'</td><td>'+state.inventory[s].A+'</td><td>'+state.inventory[s].T+'</td></tr>').join('')+'</table><p>Starting inventory: eight units per model in each supermarket (illustrative).</p></div>'}
+function inventory(){return '<div class="panel"><h2>Supermarket inventory</h2><table><caption class="visually-hidden">Units in each supermarket</caption><tr><th scope="col">Location</th><th scope="col">Model A</th><th scope="col">Model T</th></tr>'+['S1','S2'].map(s=>'<tr><th scope="row">'+s+'</th><td>'+esc(state.inventory[s].A)+'</td><td>'+esc(state.inventory[s].T)+'</td></tr>').join('')+'</table><p>Starting inventory: eight units per model in each supermarket (illustrative).</p></div>'}
 function spare(){
   const q=state.spares.find(x=>x.status==='open');
-  const work=q?'<div class="station-work"><div class="build-details"><p class="muted">NEXT SPARE TIRE · <span class="card-id">'+q.id+'</span></p><div class="build-model">SPARE TIRE</div>'+
+  const work=q?'<div class="station-work"><div class="build-details"><p class="muted">CURRENT SPARE · <span class="card-id">'+esc(q.id)+'</span></p><div class="build-model">SPARE TIRE</div>'+
     doneCounter('Spare')+'<p class="build-option">Model T option order</p></div>'+
     '<figure class="build-preview"><img alt="Spare tire with black tread, blue rim and orange center" src="assets/spare-tire.png?v=640" width="640" height="640" decoding="async"></figure></div>':
     '<div class="station-work empty-work"><div><h3>Ready for the next spare</h3><p>Waiting for Model T option order</p>'+(state.start===null?'':doneCounter('Spare'))+'</div></div>';
   return '<section class="panel station-panel">'+work+
     workActions('completeSpare',!!q,state.spares.filter(x=>x.status==='open').length,'Pending spares')+'</section>';
 }
-function eventHistory(){return '<div class="panel"><h2>Event history</h2><table><tr><th>Time</th><th>Event</th><th>Details</th></tr>'+state.events.map(e=>'<tr><td>'+e.time+'</td><td>'+e.type+'</td><td>'+e.details+'</td></tr>').join('')+'</table></div>'}
+const chicagoTime=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+function eventTime(t){
+  // Events are stored as "HH:MM:SS UTC"; show them in Chicago time like the header clock.
+  const m=/^(\d{2}):(\d{2}):(\d{2}) UTC$/.exec(t||'');
+  if(!m)return t;
+  const d=new Date(serverNow());
+  return chicagoTime.format(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),+m[1],+m[2],+m[3]));
+}
+function eventHistory(){
+  return '<div class="panel"><h2>Event history</h2><p class="small muted">Newest first · Chicago time</p><div class="history-scroll"><table><caption class="visually-hidden">Production events, newest first</caption>'+
+    '<thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Details</th></tr></thead><tbody>'+
+    (state.events.length?state.events.map(ev=>'<tr><td class="num">'+esc(eventTime(ev.time))+'</td><td>'+esc(ev.type)+'</td><td>'+esc(ev.details)+'</td></tr>').join(''):'<tr><td colspan="3" class="muted">No events yet in this run.</td></tr>')+
+    '</tbody></table></div></div>';
+}
+function announce(text){const live=document.getElementById('sr-live');if(live&&live.textContent!==text)live.textContent=text;}
 let renderedContent='',renderedTabs='',renderedScheduleState='';
 function render(){
   if(!state)return;
@@ -108,7 +143,7 @@ function render(){
   const nav=document.getElementById('tabs');
   nav.hidden=role!=='instructor';
   const views=role==='instructor'?TABS:[allowedTab];
-  const navHTML=views.filter(Boolean).map(t=>btn(t,'setTab('+JSON.stringify(t)+')',tab===t?'active':'')).join('');
+  const navHTML=views.filter(Boolean).map(t=>'<button type="button" class="'+(tab===t?'active':'')+'" data-action="setTab" data-arg="'+esc(t)+'"'+(tab===t?' aria-current="page"':'')+'>'+esc(t)+'</button>').join('');
   if(navHTML!==renderedTabs){nav.innerHTML=navHTML;renderedTabs=navHTML;}
   // busy/online only disable the fieldset; keep the form (and the cursor) while typing.
   const scheduleState=JSON.stringify({state,tab,role});
@@ -125,7 +160,15 @@ function render(){
   else if(tab==='Inventory')h=inventory();
   else h=eventHistory();
   // Leave an unchanged station's DOM and image intact during background checks.
-  if(h!==renderedContent){document.getElementById('app').innerHTML=h;renderedContent=h;}
+  if(h!==renderedContent){
+    // Keep keyboard focus on the same control when the view is rebuilt.
+    const app=document.getElementById('app'),active=document.activeElement;
+    const focusKey=app.contains(active)?(active.id?'#'+CSS.escape(active.id):active.dataset.action?'[data-action="'+active.dataset.action+'"]':null):null;
+    app.innerHTML=h;renderedContent=h;
+    if(focusKey){const again=app.querySelector(focusKey);if(again&&!again.disabled)again.focus({preventScroll:true});}
+    if(isStation)announce(state.attack?'Production locked by the simulated ransomware incident.':
+      (app.querySelector('.build-details')?.innerText||app.querySelector('.empty-work h3, .batch-wait-label')?.innerText||'').replace(/\s+/g,' ').trim());
+  }
   renderedScheduleState=scheduleState;
   updateNextButton();
 }

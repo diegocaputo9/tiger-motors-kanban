@@ -7,7 +7,7 @@ let allowedTab=null,stationLinks={};
 let revision=-1,busy=false,online=false,lastContact=0,starting=false;
 let serverEpoch=Date.now(),clockAnchor=performance.now();
 let channel=null,realtimeReady=false,refreshing=null,refreshAgain=false,pending=null;
-let accessToOpen=null,joining=false;
+let accessToOpen=null,joining=false,announcedOnline=null;
 const db=window.supabase.createClient(KANBAN_CONFIG.url,KANBAN_CONFIG.publishableKey,{
   auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
   global:{fetch:(url,options)=>fetch(url,{...options,signal:AbortSignal.timeout(12000)})}
@@ -21,6 +21,7 @@ function status(){
     'CONNECTION LOST — controls paused. Reconnecting…':
     `${realtimeReady?'LIVE':'CONNECTED'} — ${allowedTab||label} · ${busy?'Saving…':'production synchronized'}`;
   el('connection').classList.toggle('disconnected',!!room&&!online);
+  if(room&&online!==announcedOnline){announcedOnline=online;const live=el('sr-live');if(live)live.textContent=online?'Connection restored.':'Connection lost. Controls paused while reconnecting.';}
 }
 function repaint(){if(state)render();status();updateClocks();}
 const INSTRUCTOR_TAB_ACCESS='tm-instructor-tab-v1';
@@ -158,7 +159,12 @@ function updateClocks(){
   el('wall-clock').dateTime=new Date(now).toISOString();
   el('run-clock').textContent=!state?'00:00:00':!online?'Waiting for connection':state.start===null?'00:00:00':
     formatElapsed(state.start,(state.attack?state.attackStart:now)-state.paused);
-  el('run-clock-label').textContent='Run time'+(state?' · '+currentPlan().runMinutes+' min target':'')+(state?.attack?' · paused':'');
+  // Past the target duration the run clock turns red; the run itself keeps going.
+  const target=state?currentPlan().runMinutes*60000:0;
+  const elapsed=state&&state.start!==null?(state.attack?state.attackStart:now)-state.paused-state.start:0;
+  const over=!!state&&online&&state.start!==null&&elapsed>=target;
+  el('run-clock').closest('.clock-chip').classList.toggle('overtime',over);
+  el('run-clock-label').textContent='Run time'+(state?(over?' · past '+currentPlan().runMinutes+' min target':' · '+currentPlan().runMinutes+' min target'):'')+(state?.attack?' · paused':'');
   el('batch-clock').textContent=state?countdown():'Waiting for production';
   const big=el('station-countdown');
   if(big&&state){
@@ -172,7 +178,10 @@ function btn(label,action,cls='',disabled=false){
   if(admin&&role!=='instructor')return '';
   const mutation=admin||/^complete/.test(action);
   const blocked=disabled||(mutation&&(!online||busy));
-  return '<button class="'+cls+'" '+(blocked?'disabled ':'')+'onclick="'+action.replace(/"/g,'&quot;')+'">'+label+'</button>';
+  // No inline handlers (they would block a strict Content-Security-Policy); a single
+  // delegated listener runs only the allow-listed actions below.
+  const [,name,arg]=/^(\w+)\((.*)\)$/.exec(action);
+  return '<button type="button" class="'+cls+'" data-action="'+name+'"'+(arg?' data-arg="'+escapeHTML(JSON.parse(arg))+'"':'')+(blocked?' disabled':'')+'>'+label+'</button>';
 }
 function currentItem(action){
   if(action==='complete11')return queue11()[0]?.id;
@@ -247,6 +256,12 @@ function complete11(){return command('complete11');}
 function complete6(){return command('complete6');}
 function complete1(){return command('complete1');}
 function completeSpare(){return command('completeSpare');}
+const ACTIONS={start,attack,restore,reset,complete11,complete6,complete1,completeSpare,setTab:t=>setTab(t)};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-action]');
+  if(!b||b.disabled||!Object.prototype.hasOwnProperty.call(ACTIONS,b.dataset.action))return;
+  ACTIONS[b.dataset.action](b.dataset.arg);
+});
 document.addEventListener('keydown',e=>{
   if(e.key!=='Enter'||e.repeat||!state||state.attack||e.target.closest('button,input,textarea,select,summary,a'))return;
   const f={'Station 11':complete11,'Station 6':complete6,'Station 1':complete1,'Spare Tire':completeSpare}[tab];

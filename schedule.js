@@ -21,7 +21,7 @@ function savedSchedule(){
 function getScheduleDraft(){
   if(!scheduleDraft||scheduleGeneration!==state.generation){
     const c=savedSchedule();scheduleDraft={runMinutes:String(c.runMinutes),tCount:String(c.tCount),aCount:String(c.aCount),pattern:c.pattern};
-    scheduleGeneration=state.generation;
+    scheduleGeneration=state.generation;scheduleEdited=false;
   }
   return scheduleDraft;
 }
@@ -99,20 +99,25 @@ function updateSchedulePreview(){
 }
 function useScheduleDefaults(minutes){
   const c=Number(minutes)===20?SHORT_SCHEDULE:DEFAULT_SCHEDULE;
-  scheduleDraft={runMinutes:String(c.runMinutes),tCount:String(c.tCount),aCount:String(c.aCount),pattern:c.pattern};
+  scheduleDraft={runMinutes:String(c.runMinutes),tCount:String(c.tCount),aCount:String(c.aCount),pattern:c.pattern};scheduleEdited=false;
   // Replace only the form's contents so the rest of the dashboard stays in place.
   el('schedule-form').innerHTML=new DOMParser().parseFromString(settingsPanel(),'text/html').getElementById('schedule-form').innerHTML;
   clearScheduleErrors();
 }
+let scheduleEdited=false;
 document.addEventListener('change',e=>{
   if(e.target.name!=='runMinutes'||!e.target.closest('#schedule-form'))return;
+  // Switching length loads that mode's defaults; don't silently discard hand edits.
+  if(scheduleEdited&&!confirm('Switch to the '+e.target.value+'-minute run?\n\nThis loads its default mix and replaces the quantities and pattern you edited.')){
+    el('run-'+getScheduleDraft().runMinutes).checked=true;return;
+  }
   useScheduleDefaults(e.target.value);el('run-'+e.target.value).focus();
 });
 document.addEventListener('input',e=>{
   const names={'mix-t-count':'tCount','mix-a-count':'aCount','mix-pattern':'pattern'};
   const field=names[e.target.id];if(!field)return;
   const d=getScheduleDraft(),plan=runPlan(d.runMinutes),total=plan.totalOrders;
-  d[field]=e.target.value;editedScheduleFields.add(e.target);clearScheduleErrors();
+  d[field]=e.target.value;editedScheduleFields.add(e.target);scheduleEdited=true;clearScheduleErrors();
   if(field!=='pattern'&&/^\d+$/.test(e.target.value)&&Number(e.target.value)<=total){
     const n=Number(e.target.value),other=field==='tCount'?'aCount':'tCount';
     d[other]=String(total-n);d.pattern=suggestedPattern(Number(d.tCount),total,plan.batchSize);
