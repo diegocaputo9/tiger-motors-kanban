@@ -3,6 +3,10 @@ const MODELS={"11": {"A": "assets/model_a_image.png", "T": "assets/img_11_t.png"
 const esc=escapeHTML;
 function ransom(){return '<div class="attack"><div class="attack-lock" aria-hidden="true">🔒</div><h1>YOUR PRODUCTION SYSTEM IS LOCKED</h1><h2 class="attack-alert">RANSOMWARE INCIDENT — ACCESS DENIED</h2><div class="amount">$100,000 USD in Bitcoin</div><h2 class="attack-alert attack-deadline">You have 10 days or your system and history will be wiped clean.</h2></div>'}
 const isPaused=()=>state.attack&&state.pauseKind==='pause';
+// Conveyor fault: unplanned downtime. The run clock and Heijunka releases keep going,
+// but no station can complete work until the instructor marks the conveyor back up.
+const hasFault=()=>!!state&&state.fault!=null&&!state.attack;
+function faultScreen(){return '<div class="fault-screen" role="status"><div class="fault-icon" aria-hidden="true"><i></i><i></i><i></i></div><h1>CONVEYOR FAULT</h1><p>The conveyor is down for maintenance. Hold your current work; production restarts when the line is back up.</p></div>';}
 function pausedScreen(){return '<div class="paused-screen" role="status"><div class="pause-icon" aria-hidden="true"><i></i><i></i></div><h1>PRODUCTION PAUSED</h1><p>Hold your current work. The instructor will resume production shortly.</p></div>';}
 function tile(label,value,warn=false){
   return '<div class="tile'+(warn?' warn':'')+'"><div>'+label+'</div><div class="big">'+esc(value)+'</div>'+(warn?'<div class="tile-note">Queue building up</div>':'')+'</div>';
@@ -18,10 +22,10 @@ function dashboard(){
   const controls='<section class="panel run-panel"><div class="run-head"><h2>Instructor dashboard</h2><ul class="run-facts" aria-label="Run plan">'+
     facts.map(([cls,f])=>'<li'+(cls?' class="'+cls+'"':'')+'>'+f+'</li>').join('')+'</ul></div>'+
     '<div class="toolbar" role="toolbar" aria-label="Run controls">'+
-    btn('Start run','start()','primary icon-play',running)+btn('Pause','pause()','pause-button icon-pause',!running||state.attack)+
+    btn('Start run','start()','primary icon-play',running)+btn('Pause','pause()','pause-button icon-pause',!running||state.attack||hasFault())+
     btn(ransomActive?'Restore production':'Resume','restore()','success icon-resume',!state.attack)+
     '<span class="toolbar-gap" aria-hidden="true"></span>'+
-    btn('Ransomware drill','attack()','danger icon-lock',state.attack||!running)+btn('Reset run','reset()','outline-danger icon-reset')+
+    btn('Ransomware drill','attack()','danger icon-lock',state.attack||!running||hasFault())+btn('Reset run','reset()','outline-danger icon-reset')+
     '</div><p class="toolbar-hint"><b>Pause</b> stops the run timer, batch releases and every station pad until you press <b>Resume</b>; paused time does not count toward the run. '+
     'The <b>ransomware drill</b> is a controlled simulation; it stops production and counts as downtime in Live OEE.</p></section>';
   // A queue above three cards is highlighted so a bottleneck stands out during the run.
@@ -39,7 +43,8 @@ function dashboard(){
     esc(c.tCount??t)+' T / '+esc(c.aCount??a)+' A · pattern <b class="pattern-chip">'+esc(c.pattern||'—')+'</b></p>'+
     '<p class="small muted">Locked while production runs. Reset Run to change them; saved settings stay selected.</p></section>';
   return (isPaused()?'<div class="incident paused-banner" role="status"><b>Production paused.</b> The run timer, batch releases and all station pads are stopped. Press Resume to continue.</div>':
-    state.attack?'<div class="incident" role="status"><b>Ransomware drill active.</b> All station work and the production clock are stopped; this time counts as downtime. Use Restore production to resume.</div>':'')+
+    state.attack?'<div class="incident" role="status"><b>Ransomware drill active.</b> All station work and the production clock are stopped; this time counts as downtime. Use Restore production to resume.</div>':
+    hasFault()?'<div class="incident fault-banner" role="status"><b>Conveyor fault.</b> Stations are stopped while the run clock keeps going; this counts as downtime. Clear it from the Availability card in Live OEE.</div>':'')+
     (running?controls+metrics+summary+note:controls+settingsPanel()+note+metrics);
 }
 const IMAGE_SIZE={
@@ -181,6 +186,7 @@ function render(){
   }
   let h;
   if(state.attack&&(!['Dashboard','OEE'].includes(tab)||role!=='instructor'))h=isPaused()?pausedScreen():ransom();
+  else if(hasFault()&&isStation)h=faultScreen();
   else if(tab==='Dashboard')h=dashboard();
   else if(tab==='OEE')h=oeeView();
   else if(tab==='Heijunka')h=heijunka();
@@ -196,7 +202,7 @@ function render(){
     app.innerHTML=h;renderedContent=h;
     if(tab==='OEE')patchOee();
     if(focusKey){const again=app.querySelector(focusKey);if(again&&!again.disabled)again.focus({preventScroll:true});}
-    if(isStation)announce(isPaused()?'Production paused by the instructor.':state.attack?'Production locked by the simulated ransomware incident.':
+    if(isStation)announce(isPaused()?'Production paused by the instructor.':hasFault()?'Conveyor fault. Production stopped.':state.attack?'Production locked by the simulated ransomware incident.':
       (app.querySelector('.build-details')?.innerText||app.querySelector('.empty-work h3, .batch-wait-label')?.innerText||'').replace(/\s+/g,' ').trim());
   }
   renderedScheduleState=scheduleState;

@@ -350,3 +350,12 @@ Live OEE are not changed. Do not use it in a live production run with participan
 Station cards no longer show the TM-/K- card numbers. The Supermarkets view is marked BETA:
 counts are calculated, not scanned, so withdrawals at the start of a Station 6/11 cycle and
 arrival in Finished goods are not observed.
+
+## Conveyor fault (Live OEE)
+
+The Availability card on Live OEE has a **Conveyor fault** button (instructor only, while
+running). It simulates the conveyor breaking from lack of maintenance: the run clock and
+Heijunka releases keep going, but every station shows a "Conveyor fault" hold screen and
+cannot complete work until **Conveyor back up** is pressed. The time counts as unplanned
+downtime (orange in the chart and uptime bar). Ransomware and Pause are refused during a fault.
+`db/conveyor-fault.sql` (applied 2026-12-01), test `tests/conveyor-fault.sql`.

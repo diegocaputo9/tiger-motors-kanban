@@ -633,3 +633,23 @@ nav#tabs button:hover{background:rgba(20,40,61,.06);color:var(--ink)}
 nav#tabs button.active{background:var(--navy);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 4px 12px rgba(20,40,61,.2)}
 .station-panel{border:1px solid rgba(20,40,61,.09);border-radius:18px;box-shadow:0 1px 2px rgba(20,40,61,.04),0 8px 24px rgba(20,40,61,.05)}
 .station-screen .clock-chip{border-radius:14px}
+
+/* Conveyor fault: unplanned downtime while the run clock keeps going. */
+.fault-button{margin-top:6px;min-height:36px;padding:6px 12px;font-size:13px;font-weight:700;border-radius:999px;background:#fff;color:#9a3412;
+  box-shadow:inset 0 0 0 1.5px #ea580c,0 2px 8px rgba(234,88,12,.12)}
+.fault-button::before{content:"";display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px;background:currentColor;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.fault-button.fault-on{background:linear-gradient(180deg,#25a865,#17864f);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 12px rgba(23,120,77,.25)}
+.fault-button.fault-on::before{clip-path:polygon(15% 0,100% 50%,15% 100%)}
+.incident.fault-banner{background:#fff1e7;color:#7c2d12;border-left-color:#ea580c}
+.band-fault{fill:rgba(234,88,12,.16)}.seg-fault{fill:#ea580c}
+.lg-fault::before{background:#f4b183!important;height:10px!important}
+.fault-screen{min-height:65vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:30px;border-radius:18px;
+  background:radial-gradient(120% 90% at 50% 30%,rgba(255,226,204,.96),rgba(250,200,160,.92));box-shadow:inset 0 1px 0 #fff,0 10px 40px rgba(154,52,18,.14);color:#5a1e06}
+.fault-screen h1{margin:0;font-size:clamp(2rem,1.2rem + 3vw,3.5rem);letter-spacing:.04em}
+.fault-screen p{margin:0;font-size:clamp(1.05rem,.9rem + .6vw,1.4rem);max-width:660px}
+.fault-icon{display:flex;gap:8px;padding:24px 26px;border-radius:22px;background:rgba(255,255,255,.6);box-shadow:inset 0 2px 1px rgba(255,255,255,.9),0 10px 30px rgba(154,52,18,.18)}
+.fault-icon i{display:block;width:26px;height:26px;border-radius:50%;background:#c2410c;box-shadow:inset 0 0 0 7px #f97316}
+.fault-icon i:nth-child(2){animation:conveyor-stall 1.6s ease-in-out infinite}
+@keyframes conveyor-stall{0%,70%,100%{transform:rotate(0)}80%{transform:rotate(18deg)}90%{transform:rotate(-12deg)}}
+.station-screen .fault-screen{width:100%;height:100%;min-height:0}
+@media(prefers-reduced-motion:reduce){.fault-icon i{animation:none!important}}

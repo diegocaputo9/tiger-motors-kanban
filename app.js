@@ -201,7 +201,7 @@ function updateClocks(){
   }
 }
 function btn(label,action,cls='',disabled=false){
-  const admin=/^(start|attack|restore|reset|pause|skipBatch|qcGood|qcNG|qcUndo)\(/.test(action);
+  const admin=/^(start|attack|restore|reset|pause|skipBatch|fault|faultClear|qcGood|qcNG|qcUndo)\(/.test(action);
   if(admin&&role!=='instructor')return '';
   const mutation=admin||/^complete/.test(action);
   const blocked=disabled||(mutation&&(!online||busy));
@@ -250,6 +250,7 @@ function friendlyError(raw){
     [/already completed/i,'That card was already completed on another screen. This screen is now up to date.'],
     [/run was reset/i,'The run was reset by the instructor. This screen is now up to date.'],
     [/stopped or paused/i,'Production is stopped or paused. Wait for the instructor.'],
+    [/conveyor fault/i,'The conveyor is down. Wait until the line is back up.'],
     [/no open work/i,'There is no open work at this station right now.'],
     [/restricted to/i,'This screen can only complete its own station\'s work.'],
   ];
@@ -290,6 +291,11 @@ function pause(){if(confirm('Pause production on ALL screens?\n\nThe run timer, 
 const qc={model:'T',spare:false};
 async function logQuality(result){if(await command('quality',{model:qc.model,spare:qc.spare,result}))qc.spare=false;render();}
 function qcUndo(){const last=(state.quality||[]).at(-1);if(last&&confirm('Remove the last Station 15 entry (#'+last.n+', Model '+last.model+', '+(last.ok?'Good':'NG')+')?'))return command('qualityUndo');}
+function fault(){return command('fault');}
+function faultClear(){return command('faultClear');}
+let pointerHeld=null;
+document.addEventListener('pointerdown',e=>{pointerHeld=e.target;},true);
+for(const t of ['pointerup','pointercancel'])document.addEventListener(t,()=>{setTimeout(()=>{pointerHeld=null;},0);},true);
 function canSkip(){return role==='instructor'&&!!state&&state.start!==null&&!state.attack&&state.released<currentPlan().batchCount;}
 function skipBatch(){
   if(!canSkip()||busy||!online)return;
@@ -302,7 +308,7 @@ function complete11(){return command('complete11');}
 function complete6(){return command('complete6');}
 function complete1(){return command('complete1');}
 function completeSpare(){return command('completeSpare');}
-const ACTIONS={start,attack,restore,reset,pause,skipBatch,complete11,complete6,complete1,completeSpare,setTab:t=>setTab(t),
+const ACTIONS={start,attack,restore,reset,pause,skipBatch,fault,faultClear,complete11,complete6,complete1,completeSpare,setTab:t=>setTab(t),
   qcModel:m=>{qc.model=m==='A'?'A':'T';render();},qcSpare:()=>{qc.spare=!qc.spare;render();},qcGood:()=>logQuality('good'),qcNG:()=>logQuality('ng'),qcUndo};
 document.addEventListener('click',e=>{
   const b=e.target.closest('button[data-action]');
@@ -310,7 +316,7 @@ document.addEventListener('click',e=>{
   ACTIONS[b.dataset.action](b.dataset.arg);
 });
 document.addEventListener('keydown',e=>{
-  if(e.key!=='Enter'||e.repeat||!state||state.attack||e.target.closest('button,input,textarea,select,summary,a'))return;
+  if(e.key!=='Enter'||e.repeat||!state||state.attack||state.fault!=null||e.target.closest('button,input,textarea,select,summary,a'))return;
   const f={'Station 11':complete11,'Station 6':complete6,'Station 1':complete1,'Spare Tire':completeSpare}[tab];
   if(f){e.preventDefault();f();}
 });

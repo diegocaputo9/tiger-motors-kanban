@@ -9,7 +9,8 @@
 const pct=v=>v==null?'—':Math.round(v*100)+'%';
 function taktMsOf(plan){return plan.taktSeconds?plan.taktSeconds*1000:plan.runMinutes*60000/plan.totalOrders;}
 function oeeStops(now){
-  const list=(state.stops||[]).map(x=>({kind:x.kind==='pause'?'pause':'ransom',from:+x.from,to:+x.to}));
+  const list=(state.stops||[]).map(x=>({kind:['pause','fault'].includes(x.kind)?x.kind:'ransom',from:+x.from,to:+x.to}));
+  if(state.fault!=null)list.push({kind:'fault',from:+state.fault,to:state.attack?+state.attackStart:now,open:true});
   if(state.attack&&state.attackStart)list.push({kind:isPaused()?'pause':'ransom',from:+state.attackStart,to:now,open:true});
   return list;
 }
@@ -17,21 +18,21 @@ function oeeStats(now=serverNow()){
   if(!state||state.start===null)return null;
   const plan=currentPlan(),takt=taktMsOf(plan),stops=oeeStops(now);
   const sum=k=>stops.filter(x=>x.kind===k).reduce((n,x)=>n+Math.max(0,x.to-x.from),0);
-  const pauseMs=sum('pause'),downMs=sum('ransom'),elapsed=Math.max(0,now-state.start);
+  const pauseMs=sum('pause'),ransomMs=sum('ransom'),faultMs=sum('fault'),downMs=ransomMs+faultMs,elapsed=Math.max(0,now-state.start);
   const planned=Math.max(0,elapsed-pauseMs),up=Math.max(0,planned-downMs);
   const produced=state.completed||0,expected=Math.min(plan.totalOrders,up/takt);
   const q=state.quality||[],good=q.filter(x=>x.ok).length;
   const A=planned>0?up/planned:1,P=expected>=1?Math.min(1,produced/expected):null,Q=q.length?good/q.length:null;
-  return {plan,takt,stops,now,elapsed,planned,up,downMs,pauseMs,produced,expected,inspected:q.length,good,ng:q.length-good,A,P,Q,oee:A*(P??1)*(Q??1),quality:q};
+  return {plan,takt,stops,now,elapsed,planned,up,downMs,ransomMs,faultMs,pauseMs,produced,expected,inspected:q.length,good,ng:q.length-good,A,P,Q,oee:A*(P??1)*(Q??1),quality:q};
 }
 function oeePercent(){return pct(oeeStats()?.oee);}
 const toneOf=v=>v==null?'none':v>=.85?'good':v>=.6?'fair':'poor';
 const mmss=ms=>formatMMSS(Math.max(0,ms));
-function gauge(label,v,sub,main=false){
+function gauge(label,v,sub,main=false,extra=''){
   const c=2*Math.PI*42,val=v==null?0:Math.max(0,Math.min(1,v));
   return '<div class="gauge tone-'+toneOf(v)+(main?' gauge-main':'')+'"><div class="gauge-dial"><svg viewBox="0 0 100 100" aria-hidden="true">'+
     '<circle class="g-track" cx="50" cy="50" r="42"/><circle class="g-val" cx="50" cy="50" r="42" stroke-dasharray="'+(val*c).toFixed(1)+' '+c.toFixed(1)+'" transform="rotate(-90 50 50)"/></svg>'+
-    '<div class="g-num">'+pct(v)+'</div></div><div class="g-text"><div class="g-label">'+label+'</div><div class="g-sub">'+sub+'</div></div></div>';
+    '<div class="g-num">'+pct(v)+'</div></div><div class="g-text"><div class="g-label">'+label+'</div><div class="g-sub">'+sub+'</div></div>'+extra+'</div>';
 }
 // Cumulative vehicles at Station 11 against the takt-time target. The target line stays
 // flat during instructor pauses and keeps rising through ransomware downtime (that is the loss).
@@ -77,18 +78,21 @@ function oeeLive(){
   const s=oeeStats();
   if(!s)return '<section class="panel oee-empty"><h2>Live OEE</h2><p>The KPIs start with the timed run. You can already prepare the Station 15 log on the right.</p></section>';
   const banner=isPaused()?'<div class="incident paused-banner" role="status"><b>Production paused.</b> Planned stop — not counted against availability.</div>':
-    state.attack?'<div class="incident" role="status"><b>Ransomware drill active.</b> This time is counted as downtime.</div>':'';
+    state.attack?'<div class="incident" role="status"><b>Ransomware drill active.</b> This time is counted as downtime.</div>':
+    hasFault()?'<div class="incident fault-banner" role="status"><b>Conveyor fault — line down '+mmss(s.now-state.fault)+'.</b> The run clock keeps going; stations are stopped. This counts as downtime.</div>':'';
+  const faultBtn=state.attack?'':hasFault()?
+    btn('Conveyor back up','faultClear()','fault-button fault-on'):btn('Conveyor fault','fault()','fault-button');
   const specials=s.quality.filter(q=>q.spare).length;
   return banner+'<section class="panel oee-head"><div class="oee-title"><h2>Live OEE <span class="live-dot" aria-hidden="true"></span></h2>'+
     '<p class="oee-formula">A '+pct(s.A)+' × P '+pct(s.P)+' × Q '+pct(s.Q)+' = <b>'+pct(s.oee)+'</b><span class="muted"> · world class ≈ 85%</span></p></div>'+
     '<div class="gauges">'+gauge('OEE',s.oee,'Overall equipment effectiveness',true)+
-    gauge('Availability',s.A,'Up '+mmss(s.up)+' of '+mmss(s.planned)+' planned')+
+    gauge('Availability',s.A,'Up '+mmss(s.up)+' of '+mmss(s.planned)+' planned',false,faultBtn)+
     gauge('Performance',s.P,s.P==null?'Starts after the first takt ('+Math.round(s.takt/1000)+' s)':s.produced+' built vs '+s.expected.toFixed(1)+' at takt')+
     gauge('Quality',s.Q,s.inspected?s.good+' good of '+s.inspected+' inspected':'No Station 15 checks yet')+'</div></section>'+
-    '<section class="panel"><div class="chart-head"><h3>Production vs target</h3><ul class="chart-legend"><li class="lg-actual">Completed at Station 11</li><li class="lg-target">Target at takt '+Math.round(s.takt/1000)+' s</li><li class="lg-ransom">Downtime</li><li class="lg-pause">Paused</li></ul></div>'+
+    '<section class="panel"><div class="chart-head"><h3>Production vs target</h3><ul class="chart-legend"><li class="lg-actual">Completed at Station 11</li><li class="lg-target">Target at takt '+Math.round(s.takt/1000)+' s</li><li class="lg-ransom">Ransomware</li><li class="lg-fault">Conveyor fault</li><li class="lg-pause">Paused</li></ul></div>'+
     paceChart(s)+'<p class="pace-note"><b>'+s.produced+'</b> built · should be <b>'+Math.floor(s.expected)+'</b> by now · '+
     (s.produced-Math.floor(s.expected)>=0?'<span class="ahead">on pace</span>':'<span class="behind">'+(Math.floor(s.expected)-s.produced)+' behind</span>')+'</p>'+
-    '<h3>Uptime</h3>'+uptimeBar(s)+'<p class="uptime-legend"><span class="lg-up">Up '+mmss(s.up)+'</span><span class="lg-ransom">Downtime '+mmss(s.downMs)+'</span><span class="lg-pause">Paused '+mmss(s.pauseMs)+'</span></p></section>'+
+    '<h3>Uptime</h3>'+uptimeBar(s)+'<p class="uptime-legend"><span class="lg-up">Up '+mmss(s.up)+'</span><span class="lg-ransom">Ransomware '+mmss(s.ransomMs)+'</span><span class="lg-fault">Conveyor fault '+mmss(s.faultMs)+'</span><span class="lg-pause">Paused '+mmss(s.pauseMs)+'</span></p></section>'+
     '<section class="panel"><h3>Quality at Station 15</h3>'+qualityBars(s)+'<p class="small muted">'+s.inspected+' inspected · '+specials+' special orders · first-pass yield '+pct(s.Q)+'</p></section>';
 }
 function qcPanel(){
@@ -111,7 +115,8 @@ function patchOee(){
   const live=document.getElementById('oee-live'),side=document.getElementById('oee-side');
   if(!live||!side)return false;
   const a=oeeLive(),b=qcPanel();
-  if(live.dataset.html!==a){live.innerHTML=a;live.dataset.html=a;}
+  // Never swap the buttons out from under a press in progress (the click would be lost).
+  if(live.dataset.html!==a&&!(pointerHeld&&live.contains(pointerHeld))){live.innerHTML=a;live.dataset.html=a;}
   if(side.dataset.html!==b){side.innerHTML=b;side.dataset.html=b;}
   return true;
 }
