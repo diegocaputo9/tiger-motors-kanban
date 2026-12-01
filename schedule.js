@@ -2,7 +2,7 @@
 const DEFAULT_SCHEDULE={runMinutes:40,tCount:20,aCount:10,pattern:'TTATTA'};
 const SHORT_SCHEDULE={runMinutes:20,tCount:10,aCount:5,pattern:'TTATTA'};
 // Advanced (beta) limits. Cycle time is fixed at 60 s until further notice.
-const CYCLE_SECONDS=60,ADV={minMinutes:5,maxMinutes:90,minOee:50,maxOee:100,minBatch:1,maxBatch:10};
+const CYCLE_SECONDS=60,SPECIAL_GAP_SECONDS=240,ADV={minMinutes:5,maxMinutes:90,minOee:50,maxOee:100,minBatch:1,maxBatch:10};
 let scheduleDraft=null,scheduleGeneration=null,advancedOpen=null;
 const editedScheduleFields=new WeakSet();
 function runPlan(minutes=40){
@@ -12,12 +12,32 @@ function runPlan(minutes=40){
 // Mirrors kanban_private.plan_for in the database exactly:
 // takt = cycle time / OEE; orders = floor(run time / takt) so the line never overproduces;
 // one Heijunka packet of batchSize cards is released every batchSize x takt.
-function customPlan(minutes,oee,batchSize){
+function customPlan(minutes,oee,batchSize,special=null){
   const taktMs=Math.round(CYCLE_SECONDS*1000*100/oee),total=Math.floor(minutes*60000/taktMs),intervalMs=batchSize*taktMs;
   return {runMinutes:minutes,totalOrders:total,batchSize,batchCount:Math.ceil(total/batchSize),intervalMs,
-    intervalSeconds:intervalMs/1000,spareCount:Math.floor(total*4/15),custom:true,oee,cycleSeconds:CYCLE_SECONDS,taktSeconds:taktMs/1000};
+    intervalSeconds:intervalMs/1000,spareCount:special??Math.floor(total*4/15),custom:true,oee,cycleSeconds:CYCLE_SECONDS,taktSeconds:taktMs/1000,
+    specialGapSeconds:SPECIAL_GAP_SECONDS,specialGap:Math.ceil(SPECIAL_GAP_SECONDS*1000/taktMs)};
 }
-function planForConfig(c){return c?.mode==='custom'?customPlan(Number(c.runMinutes),Number(c.oee),Number(c.batchSize)):runPlan(c?.runMinutes);}
+function planForConfig(c){return c?.mode==='custom'?customPlan(Number(c.runMinutes),Number(c.oee),Number(c.batchSize),c.specialCount??null):runPlan(c?.runMinutes);}
+// Special orders: mirrors kanban_private.special_slots. Order k aims at the middle of its share
+// of the run, then takes the nearest eligible order (models A, T or both) at least `gap` orders
+// after the previous special order; ties go to the earlier order. null when they do not fit.
+function specialSlots(seq,models,n,gap){
+  if(n<=0)return [];
+  const total=seq.length,elig=[...seq].map((m,i)=>models.includes(m)?i:-1).filter(i=>i>=0),picks=[];let prev=null;
+  for(let k=0;k<n;k++){
+    const target=Math.floor((2*k+1)*total/(2*n)),lo=prev===null?0:prev+gap;
+    const before=elig.filter(e=>e>=lo&&e<target).pop(),after=elig.find(e=>e>=Math.max(lo,target));
+    if(before===undefined&&after===undefined)return null;
+    prev=after===undefined||(before!==undefined&&target-before<=after-target)?before:after;picks.push(prev);
+  }
+  return picks;
+}
+function maxSpecial(seq,models,gap){
+  for(let m=[...seq].filter(x=>models.includes(x)).length;m>=1;m--)if(specialSlots(seq,models,m,gap))return m;
+  return 0;
+}
+function defaultSpecial(sequence,plan){return Math.min(Math.floor(plan.totalOrders*4/15),maxSpecial(sequence,'T',plan.specialGap));}
 function intervalMsOf(plan){return plan.intervalMs??plan.intervalSeconds*1000;}
 function currentPlan(){return state?.schedule||planForConfig(state?.config);}
 function fmtClock(ms){const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
@@ -37,7 +57,8 @@ function getScheduleDraft(){
   if(!scheduleDraft||scheduleGeneration!==state.generation){
     const c=savedSchedule(),custom=c.mode==='custom';
     scheduleDraft={runMinutes:custom?'40':String(c.runMinutes),tCount:String(c.tCount),aCount:String(c.aCount),pattern:c.pattern,
-      custom,cMinutes:String(custom?c.runMinutes:40),oee:String(c.oee??75),batchSize:String(c.batchSize??6)};
+      custom,cMinutes:String(custom?c.runMinutes:40),oee:String(c.oee??75),batchSize:String(c.batchSize??6),
+      specialCount:c.specialCount==null?'':String(c.specialCount),specialModels:c.specialModels||'T'};
     scheduleGeneration=state.generation;scheduleEdited=false;
     if(advancedOpen===null)advancedOpen=custom;
   }
@@ -84,9 +105,15 @@ function checkSchedule(d=getScheduleDraft()){
   const sequence=pattern.repeat(total).slice(0,total);
   const actualT=[...sequence].filter(x=>x==='T').length;
   if(actualT!==tCount)return {field:'mix-pattern',error:'This pattern produces '+actualT+' T and '+(total-actualT)+' A. Change it to match your chosen mix.'};
-  const config=d.custom?{mode:'custom',runMinutes:plan.runMinutes,oee:plan.oee,batchSize:plan.batchSize,tCount,aCount,pattern}:
-    {runMinutes:plan.runMinutes,tCount,aCount,pattern};
-  return {config,sequence,plan};
+  if(!d.custom)return {config:{runMinutes:plan.runMinutes,tCount,aCount,pattern},sequence,plan};
+  if(d.specialCount==='')d.specialCount=String(defaultSpecial(sequence,plan));
+  if(!/^\d{1,2}$/.test(d.specialCount))return {field:'adv-special',error:'Enter a whole number of special orders.'};
+  if(!['T','A','AT'].includes(d.specialModels))return {field:'adv-model-T',error:'Choose Model T, Model A or both for special orders.'};
+  const special=Number(d.specialCount),fullPlan=customPlan(plan.runMinutes,plan.oee,plan.batchSize,special);
+  if(!specialSlots(sequence,d.specialModels,special,fullPlan.specialGap))
+    return {field:'adv-special',error:'Only '+maxSpecial(sequence,d.specialModels,fullPlan.specialGap)+' special orders fit 240 s apart with this mix (at least '+fullPlan.specialGap+' orders apart).'};
+  return {config:{mode:'custom',runMinutes:plan.runMinutes,oee:plan.oee,batchSize:plan.batchSize,tCount,aCount,pattern,specialCount:special,specialModels:d.specialModels},
+    sequence,plan:fullPlan};
 }
 function scheduleIsDirty(){
   const result=checkSchedule(),saved=savedSchedule();
@@ -108,13 +135,17 @@ function planFacts(plan){
   return plan.custom?' · OEE '+plan.oee+'% · takt '+(+plan.taktSeconds).toFixed(1).replace(/\.0$/,'')+' s · beta':'';
 }
 // Which T orders get a spare tire, using the same rule as fresh_with_config.
-function spareFlags(sequence,plan){
+function spareFlags(sequence,plan,cfg){
+  if(cfg?.mode==='custom'&&cfg.specialCount!=null){
+    const slots=new Set(specialSlots(sequence,cfg.specialModels,cfg.specialCount,plan.specialGap)||[]);
+    return [...sequence].map((_,i)=>slots.has(i));
+  }
   const t=[...sequence].filter(x=>x==='T').length,sc=Math.min(plan.spareCount??0,t);let k=0;
   return [...sequence].map(m=>{if(m!=='T'||!t)return false;k++;return Math.floor(k*sc/t)>Math.floor((k-1)*sc/t);});
 }
 // Small Heijunka box: one row per packet with its release time and the cards in order.
-function miniHeijunka(sequence,plan){
-  const interval=intervalMsOf(plan),spares=spareFlags(sequence,plan);
+function miniHeijunka(sequence,plan,cfg){
+  const interval=intervalMsOf(plan),spares=spareFlags(sequence,plan,cfg);
   return '<div class="mini-heijunka" role="img" aria-label="Heijunka preview: '+plan.batchCount+' packets">'+batchSizes(plan).map((n,b)=>
     '<div class="mini-batch"><span class="mini-time"><b>'+(b+1)+'</b> '+fmtClock(b*interval)+'</span><span class="mini-cards">'+
     [...sequence.slice(b*plan.batchSize,b*plan.batchSize+n)].map((m,i)=>'<i class="mini-card '+(m==='T'?'t':'a')+(spares[b*plan.batchSize+i]?' spare':'')+'">'+m+'</i>').join('')+
@@ -129,10 +160,17 @@ function advancedReadout(d){
     '<div><dt>Takt time</dt><dd>'+(+p.taktSeconds).toFixed(1).replace(/\.0$/,'')+' s</dd></div>'+
     '<div><dt>Orders</dt><dd>'+p.totalOrders+'</dd></div>'+
     '<div><dt>Packets</dt><dd>'+p.batchCount+' × '+p.batchSize+'</dd></div>'+
-    '<div><dt>Release every</dt><dd>'+fmtClock(p.intervalMs)+'</dd></div></dl>';
+    '<div><dt>Release every</dt><dd>'+fmtClock(p.intervalMs)+'</dd></div>'+specialFacts(d,p)+'</dl>';
+}
+function specialFacts(d,p){
+  const seq=d.pattern.toUpperCase().replace(/\s/g,'').repeat(p.totalOrders).slice(0,p.totalOrders);
+  if(!/^[TA]+$/.test(seq)||!['T','A','AT'].includes(d.specialModels))return '';
+  const max=maxSpecial(seq,d.specialModels,p.specialGap);
+  return '<div><dt>Special spacing</dt><dd>'+p.specialGap+'+ <small>orders · ≥240 s</small></dd></div>'+
+    '<div><dt>Max special</dt><dd>'+max+'</dd></div>';
 }
 function previewHTML(result,d){
-  if(result.sequence)return miniHeijunka(result.sequence,result.plan);
+  if(result.sequence)return miniHeijunka(result.sequence,result.plan,result.config);
   return '<p class="small muted">The Heijunka preview appears when the settings and mix agree.</p>';
 }
 function settingsPanel(){
@@ -150,6 +188,12 @@ function settingsPanel(){
     '<div id="adv-panel" class="advanced-panel"'+(advancedOpen?'':' hidden')+'>'+
       '<label class="adv-switch"><input type="checkbox" id="adv-use"'+(d.custom?' checked':'')+'><span>Use advanced settings for this run</span></label>'+
       '<div class="adv-fields">'+num('adv-minutes','Run time',d.cMinutes,ADV.minMinutes,ADV.maxMinutes,'min')+num('adv-oee','OEE',d.oee,ADV.minOee,ADV.maxOee,'%')+num('adv-batch','Packet size',d.batchSize,ADV.minBatch,ADV.maxBatch,'cards')+'</div>'+
+      '<fieldset class="special-orders"><legend>Special orders <small>(spare tire)</small></legend>'+
+        '<div class="special-row">'+num('adv-special','How many',d.specialCount===''?String(defaultSpecialFor(d)):d.specialCount,0,99,'orders')+
+        '<div class="model-choice" role="radiogroup" aria-label="Models that can be special orders">'+[['T','Model T'],['A','Model A'],['AT','Both']].map(([v,l])=>
+          '<label class="seg'+(d.specialModels===v?' on':'')+'"><input type="radio" name="specialModels" id="adv-model-'+v+'" value="'+v+'"'+(d.specialModels===v?' checked':'')+'><span>'+l+'</span></label>').join('')+
+        '</div></div>'+
+        '<p class="small muted">Spread evenly through the run, never closer than 240 s apart (the cell\'s capability).</p></fieldset>'+
       '<div id="adv-readout" aria-live="polite">'+advancedReadout(d)+'</div>'+
       '<p id="adv-help" class="small muted">Cycle time is fixed at 60 s. Takt time = cycle time ÷ OEE (60 s at 80% → 75 s). Orders = run time ÷ takt time, rounded down, so the line never overproduces. Each Heijunka packet is released every packet size × takt time. Limits: '+ADV.minMinutes+'–'+ADV.maxMinutes+' min, OEE '+ADV.minOee+'–'+ADV.maxOee+'%, packets of '+ADV.minBatch+'–'+ADV.maxBatch+' cards.</p>'+
       '<p class="schedule-preview-label">Heijunka preview</p><div id="adv-preview">'+previewHTML(result,d)+'</div>'+
@@ -165,7 +209,8 @@ function settingsPanel(){
     '<div class="row"><button id="apply-schedule" type="submit" class="primary">APPLY SETTINGS</button><button id="schedule-defaults" type="button">'+(d.custom?'USE 2:1 T:A MIX':'USE '+(plan.runMinutes===20?'10T:5A':'20T:10A')+' DEFAULTS')+'</button></div>'+
     '</fieldset><p class="small muted schedule-lock-note">'+(state.start!==null?'Reset Run to change the duration or mix. Saved settings stay selected between runs.':'Apply settings, or press Start Timed Run to apply them and start production.')+'</p></form></section>';
 }
-const SCHEDULE_FIELD_HELP={'mix-t-count':'mix-help','mix-a-count':'mix-help','mix-pattern':'pattern-help','adv-minutes':'adv-help','adv-oee':'adv-help','adv-batch':'adv-help'};
+const SCHEDULE_FIELD_HELP={'mix-t-count':'mix-help','mix-a-count':'mix-help','mix-pattern':'pattern-help','adv-minutes':'adv-help','adv-oee':'adv-help','adv-batch':'adv-help','adv-special':'adv-help'};
+function defaultSpecialFor(d){const r=checkAdvanced(d);if(!r.plan)return 0;const seq=d.pattern.toUpperCase().replace(/\s/g,'').repeat(r.plan.totalOrders).slice(0,r.plan.totalOrders);return /^[TA]+$/.test(seq)?defaultSpecial(seq,r.plan):0;}
 function clearScheduleErrors(){
   for(const id of ['run-40','run-20',...Object.keys(SCHEDULE_FIELD_HELP)]){
     const input=el(id);if(!input)continue;
@@ -206,6 +251,9 @@ function rerenderScheduleForm(focusId){
 function rebalanceMix(d,plan,share){
   const total=plan.totalOrders,t=Math.min(total,Math.max(0,Math.round(total*share)));
   d.tCount=String(t);d.aCount=String(total-t);d.pattern=suggestedPattern(t,total,plan.batchSize);
+  const seq=d.pattern.repeat(total).slice(0,total),max=maxSpecial(seq,d.specialModels,plan.specialGap);
+  d.specialCount=String(d.specialCount===''?defaultSpecial(seq,plan):Math.min(Number(d.specialCount)||0,max));
+  if(el('adv-special'))el('adv-special').value=d.specialCount;
 }
 function currentTShare(d){const t=+d.tCount,a=+d.aCount;return t+a>0&&Number.isFinite(t/(t+a))?t/(t+a):2/3;}
 function toggleAdvanced(open=!advancedOpen){
@@ -226,6 +274,11 @@ document.addEventListener('change',e=>{
     else{const c=Number(d.runMinutes)===20?SHORT_SCHEDULE:DEFAULT_SCHEDULE;Object.assign(d,{tCount:String(c.tCount),aCount:String(c.aCount),pattern:c.pattern});}
     rerenderScheduleForm('adv-use');return;
   }
+  if(e.target.name==='specialModels'){
+    const d=getScheduleDraft();d.specialModels=e.target.value;scheduleEdited=true;clearScheduleErrors();
+    document.querySelectorAll('.model-choice .seg').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked));
+    refreshScheduleUI();return;
+  }
   if(e.target.name!=='runMinutes')return;
   // Switching length loads that mode's defaults; don't silently discard hand edits.
   if(scheduleEdited&&!confirm('Switch to the '+e.target.value+'-minute run?\n\nThis loads its default mix and replaces the quantities and pattern you edited.')){
@@ -234,10 +287,11 @@ document.addEventListener('change',e=>{
   useScheduleDefaults(e.target.value);el('run-'+e.target.value).focus();
 });
 document.addEventListener('input',e=>{
-  const names={'mix-t-count':'tCount','mix-a-count':'aCount','mix-pattern':'pattern','adv-minutes':'cMinutes','adv-oee':'oee','adv-batch':'batchSize'};
+  const names={'mix-t-count':'tCount','mix-a-count':'aCount','mix-pattern':'pattern','adv-minutes':'cMinutes','adv-oee':'oee','adv-batch':'batchSize','adv-special':'specialCount'};
   const field=names[e.target.id];if(!field)return;
   const d=getScheduleDraft(),share=currentTShare(d);
   d[field]=e.target.value;editedScheduleFields.add(e.target);scheduleEdited=true;clearScheduleErrors();
+  if(field==='specialCount'){refreshScheduleUI();return;}
   if(['cMinutes','oee','batchSize'].includes(field)){
     // A new run time, OEE or packet size changes the order count: keep the T:A share.
     const r=checkAdvanced(d);
@@ -276,6 +330,6 @@ async function applySchedule(){
   if(result.error){showScheduleError(result,true);return false;}
   if(!el('schedule-form').reportValidity())return false;
   const ok=await command('configure',result.config);
-  if(ok)message(result.config.mode==='custom'?'Advanced (beta) run saved: '+result.plan.totalOrders+' orders, takt '+result.plan.taktSeconds+' s.':'Production duration, mix and pattern saved.');
+  if(ok)message(result.config.mode==='custom'?'Advanced (beta) run saved: '+result.plan.totalOrders+' orders, takt '+result.plan.taktSeconds+' s, '+result.config.specialCount+' special orders.':'Production duration, mix and pattern saved.');
   return ok;
 }

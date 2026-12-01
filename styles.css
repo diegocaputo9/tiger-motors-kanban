@@ -414,3 +414,15 @@ summary{min-height:44px;display:flex;align-items:center}
 .mini-card.spare::after{content:"";position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:var(--danger);box-shadow:0 0 0 2px #fff}
 @media(max-width:700px){.adv-fields{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.link-button::after{transition:none}}
+
+/* Special orders (advanced, beta). */
+.special-orders{border:0;padding:14px 0 0;margin:14px 0 0;border-top:1px solid rgba(20,100,164,.15);min-width:0}
+.special-orders legend{font-size:16px;font-weight:800;padding:0;margin-bottom:8px}
+.special-orders legend small{font-weight:600;color:var(--muted-strong)}
+.special-row{display:grid;grid-template-columns:minmax(160px,1fr) minmax(0,2fr);gap:14px;align-items:end}
+.model-choice{display:flex;gap:0;padding:4px;border-radius:12px;background:rgba(255,255,255,.75);box-shadow:inset 0 0 0 1px var(--line)}
+.model-choice .seg{flex:1;margin:0;display:flex;align-items:center;justify-content:center;min-height:42px;border-radius:9px;cursor:pointer;font-weight:700;color:var(--muted-strong);transition:background .2s,color .2s,box-shadow .2s}
+.model-choice .seg input{position:absolute;opacity:0;pointer-events:none}
+.model-choice .seg.on{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(20,40,61,.14),inset 0 1px 0 #fff}
+.model-choice .seg:has(input:focus-visible){outline:3px solid #b75c00;outline-offset:2px}
+@media(max-width:700px){.special-row{grid-template-columns:1fr}}

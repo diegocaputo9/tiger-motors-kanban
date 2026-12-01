@@ -302,3 +302,9 @@ A live mini Heijunka box shows each packet's release time and card order (spare-
 orders marked) while fields are edited. The database computes the same plan
 (`kanban_private.plan_for`, `db/custom-runs.sql`, tested by `tests/custom-runs.sql`);
 the 40- and 20-minute presets are unchanged. Turning the switch off returns to them.
+
+Advanced runs also set **special orders (spare tire)**: how many, and whether Model T,
+Model A or both can carry one. They are spread evenly through the run and never
+closer than **240 s** apart (the cell's capability), i.e. at least ceil(240 s / takt)
+orders apart; the panel shows the spacing and the maximum that fits
+(`db/special-orders.sql`, `tests/special-orders.sql`). Presets keep the Model T rule.

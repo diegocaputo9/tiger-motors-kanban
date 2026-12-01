@@ -10,7 +10,7 @@ function dashboard(){
   const t=state.orders.filter(o=>o.model==='T').length,a=state.orders.length-t;
   const spares=state.orders.filter(o=>o.spare).length;
   const running=state.start!==null;
-  const controls='<section class="panel"><h2>Instructor dashboard</h2><p>'+plan.runMinutes+'-minute run · '+plan.totalOrders+' vehicles · '+t+' T / '+a+' A · '+spares+' Model T spare tire options · '+batchSizes(plan).join(' / ')+' orders, one packet every '+fmtClock(intervalMsOf(plan))+planFacts(plan)+'</p>'+
+  const controls='<section class="panel"><h2>Instructor dashboard</h2><p>'+plan.runMinutes+'-minute run · '+plan.totalOrders+' vehicles · '+t+' T / '+a+' A · '+spares+' special orders (spare tire) · '+batchSizes(plan).join(' / ')+' orders, one packet every '+fmtClock(intervalMsOf(plan))+planFacts(plan)+'</p>'+
     '<div class="control-groups"><div class="row" role="group" aria-label="Run controls">'+
     btn('START TIMED RUN','start()','primary',running)+btn('RESTORE PRODUCTION','restore()','success',!state.attack)+
     '</div><div class="row risk-controls" role="group" aria-label="Disruptive actions"><span class="risk-label">Disruptive</span>'+
@@ -123,7 +123,7 @@ function inventory(){
 function spare(){
   const q=state.spares.find(x=>x.status==='open');
   const work=q?'<div class="station-work"><div class="build-details"><p class="muted">CURRENT SPARE · <span class="card-id">'+esc(q.id)+'</span></p><div class="build-model">SPARE TIRE</div>'+
-    doneCounter('Spare')+'<p class="build-option">Model T option order</p></div>'+
+    doneCounter('Spare')+'<p class="build-option">Model '+(q.model==='A'?'A':'T')+' special order</p></div>'+
     '<figure class="build-preview"><img alt="Spare tire with black tread, blue rim and orange center" src="assets/spare-tire.png?v=640" width="640" height="640" decoding="async"></figure></div>':
     '<div class="station-work empty-work"><div><h3>Ready for the next spare</h3><p>Waiting for Model T option order</p>'+(state.start===null?'':doneCounter('Spare'))+'</div></div>';
   return '<section class="panel station-panel">'+work+
