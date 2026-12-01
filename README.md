@@ -317,3 +317,24 @@ ransomware display). **Resume production** restarts everything and paused time d
 not count toward the run. History records PAUSE / RESUME. The ransomware drill is
 unchanged and cannot be triggered while paused (`db/pause-resume.sql`,
 `tests/pause-resume.sql`).
+
+## Live OEE (beta)
+
+The instructor-only **Live OEE** tab (`oee.js`) updates every second during a run:
+
+- **Availability** = up time ÷ planned time. Instructor pauses are planned stops and are
+  excluded; ransomware drills are downtime.
+- **Performance** = vehicles completed at Station 11 ÷ vehicles that should have been
+  completed at takt time during the up time (capped at 100%).
+- **Quality** = Good ÷ inspected, from the **Station 15 check** log on the same tab
+  (Model A/T, special order, Good/NG, with Undo last).
+- **OEE** = A × P × Q, with gauges, a production-vs-target chart (downtime and pause bands),
+  an uptime bar and Good/NG bars by model.
+
+Server side (`db/quality-oee.sql`, applied 2026-12-01): instructor actions `quality` and
+`qualityUndo` keep `state.quality`; `restore` appends `{kind,from,to}` to `state.stops`;
+Station 11 completions get `doneAt`. Station snapshots never carry the quality log.
+Test: `tests/quality-oee.sql` (random fixture, rolls back).
+
+The instructor dashboard uses one toolbar line (Start run, Pause, Resume | Ransomware drill,
+Reset run) and a single joined metrics strip.

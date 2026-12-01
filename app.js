@@ -1,6 +1,6 @@
 'use strict';
-const TABS=['Dashboard','Heijunka','Station 11','Station 6','Station 1','Spare Tire','Inventory','History'];
-const VIEW_LABELS={Inventory:'Supermarkets'};
+const TABS=['Dashboard','OEE','Heijunka','Station 11','Station 6','Station 1','Spare Tire','Inventory','History'];
+const VIEW_LABELS={Inventory:'Supermarkets',OEE:'Live OEE'};
 const viewLabel=v=>VIEW_LABELS[v]||v;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEVICE_ACCESS='tm-permanent-device-v1';
@@ -174,6 +174,7 @@ function formatElapsed(start,end){
   if(durationFormat)return durationFormat.format(duration);
   return [duration.hours,duration.minutes,duration.seconds].map(n=>String(n).padStart(2,'0')).join(':');
 }
+let lastOeeSecond=0;
 function updateClocks(){
   const now=serverNow();
   el('wall-clock').textContent=wallClockFormat.format(now);
@@ -187,6 +188,9 @@ function updateClocks(){
   el('run-clock').closest('.clock-chip').classList.toggle('overtime',over);
   el('run-clock-label').textContent='Run time'+(state?(over?' · past '+currentPlan().runMinutes+' min target':' · '+currentPlan().runMinutes+' min target'):'')+(state?.attack?' · paused':'');
   el('batch-clock').textContent=state?countdown():'Waiting for production';
+  // Live OEE redraws once a second (availability and the target line move with time).
+  const sec=Math.floor(now/1000);
+  if(tab==='OEE'&&state&&sec!==lastOeeSecond){lastOeeSecond=sec;render();}
   const big=el('station-countdown');
   if(big&&state){
     const ms=nextBatchMs(),text=!online?'--:--':formatMMSS(ms);
@@ -195,7 +199,7 @@ function updateClocks(){
   }
 }
 function btn(label,action,cls='',disabled=false){
-  const admin=/^(start|attack|restore|reset|pause)\(/.test(action);
+  const admin=/^(start|attack|restore|reset|pause|qcGood|qcNG|qcUndo)\(/.test(action);
   if(admin&&role!=='instructor')return '';
   const mutation=admin||/^complete/.test(action);
   const blocked=disabled||(mutation&&(!online||busy));
@@ -280,11 +284,16 @@ function reset(){if(confirm('Reset the shared run on ALL connected devices?\n\nT
 function attack(){if(confirm('Trigger the ransomware simulation on ALL connected screens?\n\nStation work and the production clock pause until you press Restore Production.'))return command('attack');}
 function restore(){return command('restore');}
 function pause(){if(confirm('Pause production on ALL screens?\n\nThe run timer, batch releases and every station pad stop until you press Resume Production.'))return command('pause');}
+// Station 15 quality log (instructor). The entry choices live here so the live OEE view can redraw every second.
+const qc={model:'T',spare:false};
+async function logQuality(result){if(await command('quality',{model:qc.model,spare:qc.spare,result}))qc.spare=false;render();}
+function qcUndo(){const last=(state.quality||[]).at(-1);if(last&&confirm('Remove the last Station 15 entry (#'+last.n+', Model '+last.model+', '+(last.ok?'Good':'NG')+')?'))return command('qualityUndo');}
 function complete11(){return command('complete11');}
 function complete6(){return command('complete6');}
 function complete1(){return command('complete1');}
 function completeSpare(){return command('completeSpare');}
-const ACTIONS={start,attack,restore,reset,pause,complete11,complete6,complete1,completeSpare,setTab:t=>setTab(t)};
+const ACTIONS={start,attack,restore,reset,pause,complete11,complete6,complete1,completeSpare,setTab:t=>setTab(t),
+  qcModel:m=>{qc.model=m==='A'?'A':'T';render();},qcSpare:()=>{qc.spare=!qc.spare;render();},qcGood:()=>logQuality('good'),qcNG:()=>logQuality('ng'),qcUndo};
 document.addEventListener('click',e=>{
   const b=e.target.closest('button[data-action]');
   if(!b||b.disabled||!Object.prototype.hasOwnProperty.call(ACTIONS,b.dataset.action))return;

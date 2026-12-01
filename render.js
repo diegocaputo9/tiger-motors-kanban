@@ -12,28 +12,34 @@ function dashboard(){
   const t=state.orders.filter(o=>o.model==='T').length,a=state.orders.length-t;
   const spares=state.orders.filter(o=>o.spare).length;
   const running=state.start!==null;
-  const controls='<section class="panel"><h2>Instructor dashboard</h2><p>'+plan.runMinutes+'-minute run · '+plan.totalOrders+' vehicles · '+t+' T / '+a+' A · '+spares+' special orders (spare tire) · '+batchSizes(plan).join(' / ')+' orders, one packet every '+fmtClock(intervalMsOf(plan))+planFacts(plan)+'</p>'+
-    '<div class="control-groups"><div class="row" role="group" aria-label="Run controls">'+
-    btn('START TIMED RUN','start()','primary',running)+btn('PAUSE RUN','pause()','pause-button',!running||state.attack)+
-    btn(isPaused()?'RESUME PRODUCTION':'RESTORE PRODUCTION','restore()','success',!state.attack)+
-    '</div><div class="row risk-controls" role="group" aria-label="Disruptive actions"><span class="risk-label">Disruptive</span>'+
-    btn('TRIGGER RANSOMWARE','attack()','danger',state.attack||!running)+btn('RESET RUN','reset()','outline-danger')+
-    '</div></div><p class="pause-note"><b>Pause run</b> stops the run timer, batch releases and every station pad until you press <b>Resume production</b>. Paused time does not count toward the run.</p><p class="small muted">The ransomware display is a controlled simulation. It pauses the production clock and disables station transactions. The instructor can restore production from the dashboard.</p></section>';
+  const ransomActive=state.attack&&!isPaused();
+  const facts=[['',plan.runMinutes+' min'],['',plan.totalOrders+' vehicles'],['',t+' T / '+a+' A'],['',spares+' special'],['',plan.batchSize+' cards every '+fmtClock(intervalMsOf(plan))]];
+  if(plan.custom)facts.push(['beta','OEE '+plan.oee+'% · takt '+(+plan.taktSeconds).toFixed(1).replace(/\.0$/,'')+' s']);
+  const controls='<section class="panel run-panel"><div class="run-head"><h2>Instructor dashboard</h2><ul class="run-facts" aria-label="Run plan">'+
+    facts.map(([cls,f])=>'<li'+(cls?' class="'+cls+'"':'')+'>'+f+'</li>').join('')+'</ul></div>'+
+    '<div class="toolbar" role="toolbar" aria-label="Run controls">'+
+    btn('Start run','start()','primary icon-play',running)+btn('Pause','pause()','pause-button icon-pause',!running||state.attack)+
+    btn(ransomActive?'Restore production':'Resume','restore()','success icon-resume',!state.attack)+
+    '<span class="toolbar-gap" aria-hidden="true"></span>'+
+    btn('Ransomware drill','attack()','danger icon-lock',state.attack||!running)+btn('Reset run','reset()','outline-danger icon-reset')+
+    '</div><p class="toolbar-hint"><b>Pause</b> stops the run timer, batch releases and every station pad until you press <b>Resume</b>; paused time does not count toward the run. '+
+    'The <b>ransomware drill</b> is a controlled simulation; it stops production and counts as downtime in Live OEE.</p></section>';
   // A queue above three cards is highlighted so a bottleneck stands out during the run.
   const q11=queue11().length,q6=queueK(2).length,q1=queueK(1).length;
   const sparesOpen=state.spares.filter(x=>x.status==='open').length,sparesDone=state.spares.filter(x=>x.status==='done').length;
-  const metrics='<div class="grid">'+
+  const metrics='<div class="grid tiles">'+
     tile('Batches released',state.released+'/'+plan.batchCount)+tile('Vehicles completed',state.completed+'/'+plan.totalOrders)+
     tile('Station 11 queue',q11,q11>3)+tile('Station 6 open',q6,q6>3)+tile('Station 1 open',q1,q1>3)+
-    tile('Spares pending',sparesOpen,sparesOpen>3)+tile('Spares completed',sparesDone+'/'+spares)+'</div>';
+    tile('Spares pending',sparesOpen,sparesOpen>3)+tile('Spares completed',sparesDone+'/'+spares)+
+    (running?'<button type="button" class="tile tile-link" data-action="setTab" data-arg="OEE"><div>Live OEE</div><div class="big">'+oeePercent()+'</div><div class="tile-more">Open dashboard →</div></button>':'')+'</div>';
   const note='<p class="startup-note">Stations 6 and 1 each begin with one Model T starter job. After those starters, further work follows pacemaker pulls.</p>';
   // During a run the settings are locked, so show a one-line summary and keep live numbers near the controls.
   const c=state.config||{};
   const summary='<section class="panel settings-summary"><h2>Run settings'+(plan.custom?' <span class="beta-tag">ADVANCED · BETA</span>':'')+'</h2><p><b>'+plan.runMinutes+' min</b> · '+plan.totalOrders+' orders'+planFacts(plan).replace(' · beta','')+' · packets of '+plan.batchSize+' every '+fmtClock(intervalMsOf(plan))+' · '+
     esc(c.tCount??t)+' T / '+esc(c.aCount??a)+' A · pattern <b class="pattern-chip">'+esc(c.pattern||'—')+'</b></p>'+
     '<p class="small muted">Locked while production runs. Reset Run to change them; saved settings stay selected.</p></section>';
-  return (isPaused()?'<div class="incident paused-banner" role="status"><b>PRODUCTION PAUSED</b> — The run timer, batch releases and all station pads are stopped. Press Resume Production to continue.</div>':
-    state.attack?'<div class="incident" role="status"><b>SIMULATED RANSOMWARE ACTIVE</b> — All station work and the production clock are paused. Use Restore Production to resume.</div>':'')+
+  return (isPaused()?'<div class="incident paused-banner" role="status"><b>Production paused.</b> The run timer, batch releases and all station pads are stopped. Press Resume to continue.</div>':
+    state.attack?'<div class="incident" role="status"><b>Ransomware drill active.</b> All station work and the production clock are stopped; this time counts as downtime. Use Restore production to resume.</div>':'')+
     (running?controls+metrics+summary+note:controls+settingsPanel()+note+metrics);
 }
 const IMAGE_SIZE={
@@ -160,7 +166,7 @@ function render(){
   const nav=document.getElementById('tabs');
   nav.hidden=role!=='instructor';
   const views=role==='instructor'?TABS:[allowedTab];
-  const navHTML=views.filter(Boolean).map(t=>'<button type="button" class="'+(tab===t?'active':'')+'" data-action="setTab" data-arg="'+esc(t)+'"'+(tab===t?' aria-current="page"':'')+'>'+esc(viewLabel(t))+'</button>').join('');
+  const navHTML=views.filter(Boolean).map(t=>'<button type="button" class="'+(tab===t?'active':'')+'" data-action="setTab" data-arg="'+esc(t)+'"'+(tab===t?' aria-current="page"':'')+'>'+esc(viewLabel(t))+(t==='OEE'?'<span class="tab-beta" aria-label="beta">BETA</span>':'')+'</button>').join('');
   if(navHTML!==renderedTabs){nav.innerHTML=navHTML;renderedTabs=navHTML;}
   // busy/online only disable the fieldset; keep the form (and the cursor) while typing.
   const scheduleState=JSON.stringify({state,tab,role});
@@ -168,9 +174,13 @@ function render(){
   if(tab==='Dashboard'&&form&&scheduleState===renderedScheduleState){
     form.querySelector('fieldset').disabled=state.start!==null||busy||!online;updateActionButtons();return;
   }
+  if(tab==='OEE'&&role==='instructor'&&renderedContent.startsWith('<div class="oee-layout">')&&patchOee()){
+    renderedScheduleState=scheduleState;updateActionButtons();return;
+  }
   let h;
-  if(state.attack&&(tab!=='Dashboard'||role!=='instructor'))h=isPaused()?pausedScreen():ransom();
+  if(state.attack&&(!['Dashboard','OEE'].includes(tab)||role!=='instructor'))h=isPaused()?pausedScreen():ransom();
   else if(tab==='Dashboard')h=dashboard();
+  else if(tab==='OEE')h=oeeView();
   else if(tab==='Heijunka')h=heijunka();
   else if(tab.startsWith('Station '))h=station(tab.slice(8));
   else if(tab==='Spare Tire')h=spare();
@@ -182,6 +192,7 @@ function render(){
     const app=document.getElementById('app'),active=document.activeElement;
     const focusKey=app.contains(active)?(active.id?'#'+CSS.escape(active.id):active.dataset.action?'[data-action="'+active.dataset.action+'"]':null):null;
     app.innerHTML=h;renderedContent=h;
+    if(tab==='OEE')patchOee();
     if(focusKey){const again=app.querySelector(focusKey);if(again&&!again.disabled)again.focus({preventScroll:true});}
     if(isStation)announce(isPaused()?'Production paused by the instructor.':state.attack?'Production locked by the simulated ransomware incident.':
       (app.querySelector('.build-details')?.innerText||app.querySelector('.empty-work h3, .batch-wait-label')?.innerText||'').replace(/\s+/g,' ').trim());
