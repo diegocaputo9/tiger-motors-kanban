@@ -450,3 +450,17 @@ summary{min-height:44px;display:flex;align-items:center}
 .mini-card.spare{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 2px rgba(165,25,45,.35),0 1px 2px rgba(20,40,61,.2)}
 .preview-cap{margin:0 0 8px;padding:6px 10px;border-radius:8px;background:#fff1e6;color:#a8460f;font-size:13px;font-weight:700}
 @media(prefers-reduced-motion:reduce){.mini-card::after{transition:opacity .15s}}
+
+/* Instructor pause: a calm, glassy hold screen (not the ransomware display). */
+button.pause-button{background:#fff;color:#8a5a00;box-shadow:inset 0 0 0 2px #d08a00}
+.pause-note{margin:12px 0 4px;padding:10px 12px;border-radius:10px;background:#fff7e6;color:#5c3d00;line-height:1.45;font-size:14px}
+.incident.paused-banner{background:#fff4dc;color:#5c3d00;border-left-color:#d08a00}
+.paused-screen{min-height:65vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:30px;border-radius:18px;
+  background:radial-gradient(120% 90% at 50% 30%,rgba(255,236,196,.95),rgba(246,220,170,.9));box-shadow:inset 0 1px 0 #fff,0 10px 40px rgba(120,80,0,.12);color:#4a3200}
+.paused-screen h1{margin:0;font-size:clamp(2rem,1.2rem + 3vw,3.5rem);letter-spacing:.04em}
+.paused-screen p{margin:0;font-size:clamp(1.05rem,.9rem + .6vw,1.4rem);max-width:640px}
+.pause-icon{display:flex;gap:14px;padding:26px 30px;border-radius:50%;background:rgba(255,255,255,.6);box-shadow:inset 0 2px 1px rgba(255,255,255,.9),0 10px 30px rgba(120,80,0,.18);animation:pause-breathe 2.4s ease-in-out infinite}
+.pause-icon i{display:block;width:16px;height:52px;border-radius:5px;background:#b07400}
+@keyframes pause-breathe{50%{transform:scale(1.05)}}
+.station-screen .paused-screen{width:100%;height:100%;min-height:0}
+@media(prefers-reduced-motion:reduce){.pause-icon{animation:none}}

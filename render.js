@@ -2,6 +2,8 @@ const MODELS={"11": {"A": "assets/model_a_image.png", "T": "assets/img_11_t.png"
 // Every value that comes from the database goes through escapeHTML (esc) before reaching innerHTML.
 const esc=escapeHTML;
 function ransom(){return '<div class="attack"><div class="attack-lock" aria-hidden="true">🔒</div><h1>YOUR PRODUCTION SYSTEM IS LOCKED</h1><h2 class="attack-alert">RANSOMWARE INCIDENT — ACCESS DENIED</h2><div class="amount">$100,000 USD in Bitcoin</div><h2 class="attack-alert attack-deadline">You have 10 days or your system and history will be wiped clean.</h2></div>'}
+const isPaused=()=>state.attack&&state.pauseKind==='pause';
+function pausedScreen(){return '<div class="paused-screen" role="status"><div class="pause-icon" aria-hidden="true"><i></i><i></i></div><h1>PRODUCTION PAUSED</h1><p>Hold your current work. The instructor will resume production shortly.</p></div>';}
 function tile(label,value,warn=false){
   return '<div class="tile'+(warn?' warn':'')+'"><div>'+label+'</div><div class="big">'+esc(value)+'</div>'+(warn?'<div class="tile-note">Queue building up</div>':'')+'</div>';
 }
@@ -12,10 +14,11 @@ function dashboard(){
   const running=state.start!==null;
   const controls='<section class="panel"><h2>Instructor dashboard</h2><p>'+plan.runMinutes+'-minute run · '+plan.totalOrders+' vehicles · '+t+' T / '+a+' A · '+spares+' special orders (spare tire) · '+batchSizes(plan).join(' / ')+' orders, one packet every '+fmtClock(intervalMsOf(plan))+planFacts(plan)+'</p>'+
     '<div class="control-groups"><div class="row" role="group" aria-label="Run controls">'+
-    btn('START TIMED RUN','start()','primary',running)+btn('RESTORE PRODUCTION','restore()','success',!state.attack)+
+    btn('START TIMED RUN','start()','primary',running)+btn('PAUSE RUN','pause()','pause-button',!running||state.attack)+
+    btn(isPaused()?'RESUME PRODUCTION':'RESTORE PRODUCTION','restore()','success',!state.attack)+
     '</div><div class="row risk-controls" role="group" aria-label="Disruptive actions"><span class="risk-label">Disruptive</span>'+
     btn('TRIGGER RANSOMWARE','attack()','danger',state.attack||!running)+btn('RESET RUN','reset()','outline-danger')+
-    '</div></div><p class="small muted">The ransomware display is a controlled simulation. It pauses the production clock and disables station transactions. The instructor can restore production from the dashboard.</p></section>';
+    '</div></div><p class="pause-note"><b>Pause run</b> stops the run timer, batch releases and every station pad until you press <b>Resume production</b>. Paused time does not count toward the run.</p><p class="small muted">The ransomware display is a controlled simulation. It pauses the production clock and disables station transactions. The instructor can restore production from the dashboard.</p></section>';
   // A queue above three cards is highlighted so a bottleneck stands out during the run.
   const q11=queue11().length,q6=queueK(2).length,q1=queueK(1).length;
   const sparesOpen=state.spares.filter(x=>x.status==='open').length,sparesDone=state.spares.filter(x=>x.status==='done').length;
@@ -29,7 +32,8 @@ function dashboard(){
   const summary='<section class="panel settings-summary"><h2>Run settings'+(plan.custom?' <span class="beta-tag">ADVANCED · BETA</span>':'')+'</h2><p><b>'+plan.runMinutes+' min</b> · '+plan.totalOrders+' orders'+planFacts(plan).replace(' · beta','')+' · packets of '+plan.batchSize+' every '+fmtClock(intervalMsOf(plan))+' · '+
     esc(c.tCount??t)+' T / '+esc(c.aCount??a)+' A · pattern <b class="pattern-chip">'+esc(c.pattern||'—')+'</b></p>'+
     '<p class="small muted">Locked while production runs. Reset Run to change them; saved settings stay selected.</p></section>';
-  return (state.attack?'<div class="incident" role="status"><b>SIMULATED RANSOMWARE ACTIVE</b> — All station work and the production clock are paused. Use Restore Production to resume.</div>':'')+
+  return (isPaused()?'<div class="incident paused-banner" role="status"><b>PRODUCTION PAUSED</b> — The run timer, batch releases and all station pads are stopped. Press Resume Production to continue.</div>':
+    state.attack?'<div class="incident" role="status"><b>SIMULATED RANSOMWARE ACTIVE</b> — All station work and the production clock are paused. Use Restore Production to resume.</div>':'')+
     (running?controls+metrics+summary+note:controls+settingsPanel()+note+metrics);
 }
 const IMAGE_SIZE={
@@ -162,10 +166,10 @@ function render(){
   const scheduleState=JSON.stringify({state,tab,role});
   const form=document.getElementById('schedule-form');
   if(tab==='Dashboard'&&form&&scheduleState===renderedScheduleState){
-    form.querySelector('fieldset').disabled=state.start!==null||busy||!online;return;
+    form.querySelector('fieldset').disabled=state.start!==null||busy||!online;updateActionButtons();return;
   }
   let h;
-  if(state.attack&&(tab!=='Dashboard'||role!=='instructor'))h=ransom();
+  if(state.attack&&(tab!=='Dashboard'||role!=='instructor'))h=isPaused()?pausedScreen():ransom();
   else if(tab==='Dashboard')h=dashboard();
   else if(tab==='Heijunka')h=heijunka();
   else if(tab.startsWith('Station '))h=station(tab.slice(8));
@@ -179,10 +183,10 @@ function render(){
     const focusKey=app.contains(active)?(active.id?'#'+CSS.escape(active.id):active.dataset.action?'[data-action="'+active.dataset.action+'"]':null):null;
     app.innerHTML=h;renderedContent=h;
     if(focusKey){const again=app.querySelector(focusKey);if(again&&!again.disabled)again.focus({preventScroll:true});}
-    if(isStation)announce(state.attack?'Production locked by the simulated ransomware incident.':
+    if(isStation)announce(isPaused()?'Production paused by the instructor.':state.attack?'Production locked by the simulated ransomware incident.':
       (app.querySelector('.build-details')?.innerText||app.querySelector('.empty-work h3, .batch-wait-label')?.innerText||'').replace(/\s+/g,' ').trim());
   }
   renderedScheduleState=scheduleState;
-  updateNextButton();
+  updateNextButton();updateActionButtons();
 }
 function setTab(t){if(!TABS.includes(t)||(role!=='instructor'&&t!==allowedTab))return;tab=t;updateHash();render()}

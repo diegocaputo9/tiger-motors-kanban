@@ -308,3 +308,12 @@ Model A or both can carry one. They are spread evenly through the run and never
 closer than **225 s** apart (the cell's capability), i.e. at least ceil(225 s / takt)
 orders apart; the panel shows the spacing and the maximum that fits
 (`db/special-orders.sql`, `tests/special-orders.sql`). Presets keep the Model T rule.
+
+## Pause run
+
+**Pause run** (instructor only, while running) stops the run timer, batch releases
+and every station pad; stations show a calm "Production paused" screen (not the
+ransomware display). **Resume production** restarts everything and paused time does
+not count toward the run. History records PAUSE / RESUME. The ransomware drill is
+unchanged and cannot be triggered while paused (`db/pause-resume.sql`,
+`tests/pause-resume.sql`).

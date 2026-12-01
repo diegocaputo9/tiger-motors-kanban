@@ -195,14 +195,20 @@ function updateClocks(){
   }
 }
 function btn(label,action,cls='',disabled=false){
-  const admin=/^(start|attack|restore|reset)\(/.test(action);
+  const admin=/^(start|attack|restore|reset|pause)\(/.test(action);
   if(admin&&role!=='instructor')return '';
   const mutation=admin||/^complete/.test(action);
   const blocked=disabled||(mutation&&(!online||busy));
   // No inline handlers (they would block a strict Content-Security-Policy); a single
   // delegated listener runs only the allow-listed actions below.
   const [,name,arg]=/^(\w+)\((.*)\)$/.exec(action);
-  return '<button type="button" class="'+cls+'" data-action="'+name+'"'+(arg?' data-arg="'+escapeHTML(JSON.parse(arg))+'"':'')+(blocked?' disabled':'')+'>'+label+'</button>';
+  // data-base keeps the button's own reason to be disabled; updateActionButtons() adds the
+  // temporary saving/offline lock without rebuilding the dashboard (so nothing stays grey).
+  return '<button type="button" class="'+cls+'" data-action="'+name+'"'+(arg?' data-arg="'+escapeHTML(JSON.parse(arg))+'"':'')+
+    (mutation?' data-mutation="1" data-base="'+(disabled?1:0)+'"':'')+(blocked?' disabled':'')+'>'+label+'</button>';
+}
+function updateActionButtons(){
+  document.querySelectorAll('#app button[data-mutation="1"]').forEach(b=>{b.disabled=b.dataset.base==='1'||!online||busy;});
 }
 function currentItem(action){
   if(action==='complete11')return queue11()[0]?.id;
@@ -273,11 +279,12 @@ async function start(){
 function reset(){if(confirm('Reset the shared run on ALL connected devices?\n\nThis clears completed work, inventory and history for the current run. Station links and saved settings stay the same.'))return command('reset');}
 function attack(){if(confirm('Trigger the ransomware simulation on ALL connected screens?\n\nStation work and the production clock pause until you press Restore Production.'))return command('attack');}
 function restore(){return command('restore');}
+function pause(){if(confirm('Pause production on ALL screens?\n\nThe run timer, batch releases and every station pad stop until you press Resume Production.'))return command('pause');}
 function complete11(){return command('complete11');}
 function complete6(){return command('complete6');}
 function complete1(){return command('complete1');}
 function completeSpare(){return command('completeSpare');}
-const ACTIONS={start,attack,restore,reset,complete11,complete6,complete1,completeSpare,setTab:t=>setTab(t)};
+const ACTIONS={start,attack,restore,reset,pause,complete11,complete6,complete1,completeSpare,setTab:t=>setTab(t)};
 document.addEventListener('click',e=>{
   const b=e.target.closest('button[data-action]');
   if(!b||b.disabled||!Object.prototype.hasOwnProperty.call(ACTIONS,b.dataset.action))return;
