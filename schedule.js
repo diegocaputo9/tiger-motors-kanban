@@ -217,7 +217,7 @@ function settingsPanel(){
     // Advanced settings (beta): a quiet text link that expands the takt-based options.
     '<button type="button" id="adv-toggle" class="link-button" aria-expanded="'+(advancedOpen?'true':'false')+'" aria-controls="adv-panel" ><span class="link-text">Advanced settings</span><span class="beta-tag">BETA</span></button>'+
     '<div id="adv-panel" class="advanced-panel"'+(advancedOpen?'':' hidden')+'>'+
-      '<label class="adv-switch"><input type="checkbox" id="adv-use"'+(d.custom?' checked':'')+'><span>Use advanced settings for this run</span></label>'+
+      '<label class="adv-switch"><input type="checkbox" id="adv-use"'+(d.custom?' checked':'')+'><span>Use advanced settings for this run'+(d.custom?'':' <small class="muted">· changing any setting below turns this on</small>')+'</span></label>'+
       '<div class="adv-fields">'+num('adv-minutes','Run time',d.cMinutes,ADV.minMinutes,ADV.maxMinutes,'min')+num('adv-oee','OEE',d.oee,ADV.minOee,ADV.maxOee,'%')+num('adv-batch','Packet size',d.batchSize,ADV.minBatch,ADV.maxBatch,'cards')+'</div>'+
       mixBlock+
       '<fieldset class="special-orders"><legend>Special orders <small>(spare tire)</small></legend>'+
@@ -282,6 +282,16 @@ function rebalanceMix(d,plan,share){
   if(el('adv-special'))el('adv-special').value=d.specialCount;
 }
 function currentTShare(d){const t=+d.tCount,a=+d.aCount;return t+a>0&&Number.isFinite(t/(t+a))?t/(t+a):2/3;}
+// Editing anything in the advanced area means the instructor wants an advanced run, so
+// switch it on; otherwise the preview would keep showing the standard (Model T-only) rule.
+function ensureCustom(focusId){
+  const d=getScheduleDraft();if(d.custom)return false;
+  const share=currentTShare(d),models=d.specialModels,count=d.specialCount;
+  d.custom=true;scheduleEdited=true;
+  const r=checkAdvanced(d);if(r.plan)rebalanceMix(d,r.plan,share);
+  d.specialModels=models;if(count!=='')d.specialCount=count;
+  rerenderScheduleForm(focusId);return true;
+}
 function toggleAdvanced(open=!advancedOpen){
   advancedOpen=open;rerenderScheduleForm('adv-toggle');
 }
@@ -301,6 +311,7 @@ document.addEventListener('change',e=>{
   }
   if(e.target.name==='specialModels'){
     const d=getScheduleDraft();d.specialModels=e.target.value;scheduleEdited=true;clearScheduleErrors();
+    if(ensureCustom(e.target.id))return;
     document.querySelectorAll('.model-choice .seg').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked));
     refreshScheduleUI();return;
   }
@@ -316,6 +327,7 @@ document.addEventListener('input',e=>{
   const field=names[e.target.id];if(!field)return;
   const d=getScheduleDraft(),share=currentTShare(d);
   d[field]=e.target.value;editedScheduleFields.add(e.target);scheduleEdited=true;clearScheduleErrors();
+  if(['cMinutes','oee','batchSize','specialCount'].includes(field)&&ensureCustom(e.target.id))return;
   if(field==='specialCount'){refreshScheduleUI();return;}
   if(['cMinutes','oee','batchSize'].includes(field)){
     // A new run time, OEE or packet size changes the order count: keep the T:A share.
