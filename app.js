@@ -73,11 +73,23 @@ function showLinks(){
     });row.append(a,button);return row;
   }));
 }
+let staleAnswers=0,bestRtt=Infinity,clockSet=false;
+function syncClock(serverTime,sentAt){
+  // Monotonic timing; the device wall clock can jump. Low-latency answers are trusted
+  // most and small corrections are blended in, so displayed seconds never skip or repeat.
+  const nowPerf=performance.now(),rtt=Math.max(0,nowPerf-sentAt);
+  const offset=serverTime+rtt/2-nowPerf,current=serverEpoch-clockAnchor;
+  bestRtt=Math.min(bestRtt*1.02,rtt);
+  if(!clockSet||Math.abs(offset-current)>1500){serverEpoch=offset;clockSet=true;}
+  else serverEpoch=current+(offset-current)*(rtt<=bestRtt*1.25?0.5:0.1);
+  clockAnchor=0;
+}
 function applySnapshot(data,sentAt){
   lastContact=Date.now();online=true;
-  serverEpoch=data.serverTime+Math.max(0,lastContact-sentAt)/2;
-  clockAnchor=performance.now();
-  if(data.revision>=revision){state=data.state;revision=data.revision;}
+  syncClock(data.serverTime,sentAt);
+  // Normally only newer revisions are accepted. If the server keeps answering with a
+  // lower revision (e.g. a restored database), accept it after three answers in a row.
+  if(data.revision>=revision||++staleAnswers>=3){state=data.state;revision=data.revision;staleAnswers=0;}
   const first=role===null;role=data.role;broadcastKey=data.broadcastKey;
   allowedTab=data.allowedTab;stationLinks=data.stationLinks||{};
   if(role!=='instructor'&&allowedTab&&tab!==allowedTab){tab=allowedTab;updateHash();}
@@ -94,16 +106,24 @@ async function refresh(){
   if(!room||!key)return;
   if(refreshing){refreshAgain=true;return refreshing;}
   refreshing=(async()=>{
-    try{const sent=Date.now();const data=await rpc('kanban_room_action',{p_room:room,p_key:key});applySnapshot(data,sent);}
+    try{const sent=performance.now();const data=await rpc('kanban_room_action',{p_room:room,p_key:key});applySnapshot(data,sent);}
     catch(e){online=false;repaint();if(!state){console.warn('Kanban refresh error:',e.message);message('Unable to open this screen. Check the internet connection and your permanent link. If it keeps happening, the instructor should check the database.');}}
     finally{refreshing=null;}
   })();
   await refreshing;
   if(refreshAgain){refreshAgain=false;setTimeout(refresh,100);}
 }
+let lastHint=0,hintTimer=null;
+function onChangeHint(){
+  // A real change refreshes immediately; a burst of hints (forged or not) is limited
+  // to one refresh per 300 ms, with one trailing refresh so nothing is missed.
+  const now=performance.now();
+  if(now-lastHint>=300){lastHint=now;refresh();return;}
+  if(!hintTimer)hintTimer=setTimeout(()=>{hintTimer=null;lastHint=performance.now();refresh();},300-(now-lastHint));
+}
 function subscribe(){
   channel=db.channel('kanban:'+broadcastKey)
-    .on('broadcast',{event:'changed'},()=>refresh())
+    .on('broadcast',{event:'changed'},onChangeHint)
     .subscribe(s=>{realtimeReady=s==='SUBSCRIBED';status();if(realtimeReady)refresh();});
 }
 async function join(params){
@@ -230,7 +250,7 @@ function friendlyError(raw){
 async function sendPending(){
   busy=true;message();repaint();
   let completed=null;
-  try{const sent=Date.now();const action=pending.p_action;const data=await rpc('kanban_production_action',pending);pending=null;applySnapshot(data,sent);
+  try{const sent=performance.now();const action=pending.p_action;const data=await rpc('kanban_production_action',pending);pending=null;applySnapshot(data,sent);
     if(/^complete/.test(action))completed=action;
     return true;}
   catch(e){

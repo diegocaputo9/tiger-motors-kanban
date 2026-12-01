@@ -71,6 +71,13 @@ All database values are escaped before rendering. Colors are CSS custom
 properties in `:root`, and the scheduled keep-alive workflow re-enables itself
 through the GitHub API so the 60-day inactivity rule does not switch it off.
 
+Speed: realtime broadcasts trigger an immediate refresh (bursts are limited to one
+per 300 ms with a trailing refresh); the 2-second poll is only a fallback. Polls
+that change nothing read the room without the row lock (`db/sync-without-lock.sql`,
+tested by `tests/sync-without-lock.sql`), so they never queue behind station
+actions. Clocks are synced with monotonic timing, trust low-latency answers most
+and blend small corrections, so displayed seconds do not skip or repeat.
+
 The Dashboard separates run controls from disruptive actions (ransomware asks for
 confirmation; reset explains what is cleared). During a run the locked settings
 form becomes a one-line summary below the live numbers. The instructor key is
