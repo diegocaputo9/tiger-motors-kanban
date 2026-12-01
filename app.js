@@ -125,9 +125,13 @@ function countdown(){
   if(state.attack)return 'Production clock paused';
   const plan=currentPlan();
   if(state.released>=plan.batchCount)return 'All batches released';
-  const ms=Math.max(0,state.released*plan.intervalSeconds*1000-(serverNow()-state.start-state.paused));
-  return 'Next batch in '+String(Math.floor(ms/60000)).padStart(2,'0')+':'+String(Math.floor(ms%60000/1000)).padStart(2,'0');
+  return 'Next batch in '+formatMMSS(nextBatchMs());
 }
+function nextBatchMs(){
+  const plan=currentPlan(),now=state.attack?state.attackStart:serverNow();
+  return Math.max(0,state.released*plan.intervalSeconds*1000-(now-state.start-state.paused));
+}
+function formatMMSS(ms){return String(Math.floor(ms/60000)).padStart(2,'0')+':'+String(Math.floor(ms%60000/1000)).padStart(2,'0');}
 function serverNow(){return serverEpoch+performance.now()-clockAnchor;}
 const wallClockFormat=new Intl.DateTimeFormat('en-US',{
   timeZone:'America/Chicago',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,timeZoneName:'short'
@@ -156,6 +160,12 @@ function updateClocks(){
     formatElapsed(state.start,(state.attack?state.attackStart:now)-state.paused);
   el('run-clock-label').textContent='Run time'+(state?' · '+currentPlan().runMinutes+' min target':'')+(state?.attack?' · paused':'');
   el('batch-clock').textContent=state?countdown():'Waiting for production';
+  const big=el('station-countdown');
+  if(big&&state){
+    const ms=nextBatchMs(),text=!online?'--:--':formatMMSS(ms);
+    if(big.textContent!==text)big.textContent=text;
+    big.classList.toggle('soon',ms<=30000);
+  }
 }
 function btn(label,action,cls='',disabled=false){
   const admin=/^(start|attack|restore|reset)\(/.test(action);

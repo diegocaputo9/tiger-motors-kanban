@@ -164,3 +164,12 @@ button.outline-danger{background:#fff;color:#a5192d;box-shadow:inset 0 0 0 2px #
 .next-action.is-idle{background:#d5dee8;color:#3c5266}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.next-action.is-saving::before{animation:none}}
+
+/* Station 11 waiting between batches: large centered countdown. */
+.batch-wait .batch-wait-label{font-size:clamp(1.1rem,.8rem + 1vw,1.6rem);font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#415a70;margin:0 0 6px}
+.batch-countdown{font-size:clamp(5rem,2rem + 12vmin,11rem);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:#14283d;margin:4px 0 12px;transition:color .4s}
+.batch-countdown.soon{color:#c2410c;animation:soon-pulse 1s ease-in-out infinite}
+@keyframes soon-pulse{50%{opacity:.72}}
+@media(prefers-reduced-motion:reduce){.batch-countdown.soon{animation:none}}
+.batch-wait .done-counter{margin-top:14px}
+@media(max-height:620px) and (orientation:landscape){.batch-countdown{font-size:clamp(4rem,1.5rem + 10vmin,7rem);margin-bottom:6px}}

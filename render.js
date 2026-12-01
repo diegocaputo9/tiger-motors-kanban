@@ -69,6 +69,12 @@ function station(n){
       (o.startup?'Initial Model T starter job':n==='11'&&o.spare?'<span class="spare-flag">⚠ SPARE TIRE REQUIRED</span>':'Standard build')+'</p></div>'+
       '<figure class="build-preview"><img alt="Model '+o.model+' subassembly" src="'+MODELS[n][o.model]+
       '" width="'+width+'" height="'+height+'" decoding="async"></figure></div>';
+  }else if(n==='11'&&state.start!==null&&state.released<currentPlan().batchCount){
+    // Pacemaker caught up: show the time left before the next batch, large and centered.
+    // The digits are filled in by updateClocks() so the card is not rebuilt every second.
+    work='<div class="station-work empty-work batch-wait"><div><p class="batch-wait-label">Batch '+state.released+' complete · next batch in</p>'+
+      '<div id="station-countdown" class="batch-countdown" role="timer" aria-live="off"></div>'+
+      '<p>Batch '+(state.released+1)+' of '+currentPlan().batchCount+' will appear here automatically</p>'+doneCounter(n)+'</div></div>';
   }else work='<div class="station-work empty-work"><div><h3>Ready for the next job</h3><p>'+
     (state.start===null?'Waiting for the instructor to start production':n==='11'?'Waiting for next scheduled batch':'Waiting for replenishment Kanban')+
     '</p>'+(state.start===null?'':doneCounter(n))+'</div></div>';

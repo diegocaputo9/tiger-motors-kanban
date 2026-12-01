@@ -53,6 +53,9 @@ required spare is a red banner. The Next button explains itself when unavailable
 (SAVING…, RECONNECTING… PLEASE WAIT, WAITING FOR WORK / START) and is updated in
 place, so busy/offline changes never rebuild the card or reload its image.
 Operators see plain-language errors; raw messages go to the console.
+When Station 11 finishes a batch before the next release, its screen shows a
+large centered countdown to the next batch (orange and pulsing in the last 30
+seconds); the digits update in place from the shared clock.
 
 The Dashboard separates run controls from disruptive actions (ransomware asks for
 confirmation; reset explains what is cleared). During a run the locked settings
