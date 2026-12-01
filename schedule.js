@@ -2,7 +2,7 @@
 const DEFAULT_SCHEDULE={runMinutes:40,tCount:20,aCount:10,pattern:'TTATTA'};
 const SHORT_SCHEDULE={runMinutes:20,tCount:10,aCount:5,pattern:'TTATTA'};
 // Advanced (beta) limits. Cycle time is fixed at 60 s until further notice.
-const CYCLE_SECONDS=60,SPECIAL_GAP_SECONDS=240,ADV={minMinutes:5,maxMinutes:90,minOee:50,maxOee:100,minBatch:1,maxBatch:10};
+const CYCLE_SECONDS=60,SPECIAL_GAP_SECONDS=225,ADV={minMinutes:5,maxMinutes:90,minOee:50,maxOee:100,minBatch:1,maxBatch:10};
 let scheduleDraft=null,scheduleGeneration=null,advancedOpen=null;
 const editedScheduleFields=new WeakSet();
 function runPlan(minutes=40){
@@ -111,7 +111,7 @@ function checkSchedule(d=getScheduleDraft()){
   if(!['T','A','AT'].includes(d.specialModels))return {field:'adv-model-T',error:'Choose Model T, Model A or both for special orders.'};
   const special=Number(d.specialCount),fullPlan=customPlan(plan.runMinutes,plan.oee,plan.batchSize,special);
   if(!specialSlots(sequence,d.specialModels,special,fullPlan.specialGap))
-    return {field:'adv-special',error:'Only '+maxSpecial(sequence,d.specialModels,fullPlan.specialGap)+' special orders fit 240 s apart with this mix (at least '+fullPlan.specialGap+' orders apart).'};
+    return {field:'adv-special',error:'Only '+maxSpecial(sequence,d.specialModels,fullPlan.specialGap)+' special orders fit '+SPECIAL_GAP_SECONDS+' s apart with this mix (at least '+fullPlan.specialGap+' orders apart).'};
   return {config:{mode:'custom',runMinutes:plan.runMinutes,oee:plan.oee,batchSize:plan.batchSize,tCount,aCount,pattern,specialCount:special,specialModels:d.specialModels},
     sequence,plan:fullPlan};
 }
@@ -166,7 +166,7 @@ function specialFacts(d,p){
   const seq=d.pattern.toUpperCase().replace(/\s/g,'').repeat(p.totalOrders).slice(0,p.totalOrders);
   if(!/^[TA]+$/.test(seq)||!['T','A','AT'].includes(d.specialModels))return '';
   const max=maxSpecial(seq,d.specialModels,p.specialGap);
-  return '<div><dt>Special spacing</dt><dd>'+p.specialGap+'+ <small>orders · ≥240 s</small></dd></div>'+
+  return '<div><dt>Special spacing</dt><dd>'+p.specialGap+'+ <small>orders · ≥'+SPECIAL_GAP_SECONDS+' s</small></dd></div>'+
     '<div><dt>Max special</dt><dd>'+max+'</dd></div>';
 }
 function previewHTML(result,d){
@@ -178,33 +178,36 @@ function settingsPanel(){
   const locked=state.start!==null||busy||!online;
   const preview=result.sequence?batchPreview(result.sequence,plan):'Preview appears when the mix and pattern agree.';
   const num=(id,label,val,min,max,unit)=>'<div><label for="'+id+'">'+label+'</label><div class="unit-input"><input id="'+id+'" type="number" min="'+min+'" max="'+max+'" step="1" inputmode="numeric" aria-invalid="false" aria-describedby="adv-help" value="'+escapeHTML(val)+'"><span>'+unit+'</span></div></div>';
+  const mixBlock='<div class="mix-group">'+(advancedOpen?'<p class="adv-section-title">Demand mix</p>':'')+
+    '<p id="mix-help" class="muted">'+scheduleHelp(plan)+' Changing a quantity suggests a matching pattern; you can edit it.</p>'+
+      '<div class="schedule-fields">'+
+      '<div><label for="mix-t-count">Model T quantity</label><input id="mix-t-count" name="tCount" type="number" min="0" max="'+total+'" step="1" inputmode="numeric" required aria-invalid="false" aria-describedby="mix-help" value="'+escapeHTML(d.tCount)+'"></div>'+
+      '<div><label for="mix-a-count">Model A quantity</label><input id="mix-a-count" name="aCount" type="number" min="0" max="'+total+'" step="1" inputmode="numeric" required aria-invalid="false" aria-describedby="mix-help" value="'+escapeHTML(d.aCount)+'"></div>'+
+      '<div class="pattern-field"><label for="mix-pattern">Repeating pattern</label><input id="mix-pattern" name="pattern" type="text" required maxlength="90" pattern="[TtAa\\s]+" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-invalid="false" aria-describedby="pattern-help" value="'+escapeHTML(d.pattern)+'"></div></div>'+
+      '<p id="pattern-help" class="small muted">Use T and A. The pattern repeats to fill '+total+' orders. You may also enter the full '+total+'-letter sequence.</p>'+'</div>';
+  const batchPreviewBlock='<p class="schedule-preview-label">Batch preview</p><output id="mix-preview" class="sequence-preview">'+escapeHTML(preview)+'</output>';
   return '<section class="panel schedule-panel"><form id="schedule-form" method="post" aria-labelledby="schedule-heading">'+
     '<fieldset '+(locked?'disabled':'')+'><legend id="schedule-heading">Production run &amp; demand mix</legend>'+
     '<fieldset class="run-options" '+(d.custom?'disabled':'')+'><legend>Run length</legend>'+[40,20].map(m=>'<div class="run-choice"><input id="run-'+m+'" type="radio" name="runMinutes" value="'+m+'" '+(!d.custom&&Number(d.runMinutes)===m?'checked ':'')+'aria-describedby="run-help"><label for="run-'+m+'">'+m+' minutes'+(m===40?' · 30 orders (default)':' · 15 orders')+'</label></div>').join('')+
     (d.custom?'<span class="custom-badge">Advanced run active</span>':'')+'</fieldset>'+
     '<p id="run-help" class="small muted">'+(d.custom?'Turn off advanced settings to choose a standard run length.':'Changing run length loads its default mix. You can then edit the quantities and pattern.')+'</p>'+
     // Advanced settings (beta): a quiet text link that expands the takt-based options.
-    '<button type="button" id="adv-toggle" class="link-button" aria-expanded="'+(advancedOpen?'true':'false')+'" aria-controls="adv-panel">Advanced settings <span class="beta-tag">BETA</span></button>'+
+    '<button type="button" id="adv-toggle" class="link-button" aria-expanded="'+(advancedOpen?'true':'false')+'" aria-controls="adv-panel" ><span class="link-text">Advanced settings</span><span class="beta-tag">BETA</span></button>'+
     '<div id="adv-panel" class="advanced-panel"'+(advancedOpen?'':' hidden')+'>'+
       '<label class="adv-switch"><input type="checkbox" id="adv-use"'+(d.custom?' checked':'')+'><span>Use advanced settings for this run</span></label>'+
       '<div class="adv-fields">'+num('adv-minutes','Run time',d.cMinutes,ADV.minMinutes,ADV.maxMinutes,'min')+num('adv-oee','OEE',d.oee,ADV.minOee,ADV.maxOee,'%')+num('adv-batch','Packet size',d.batchSize,ADV.minBatch,ADV.maxBatch,'cards')+'</div>'+
+      mixBlock+
       '<fieldset class="special-orders"><legend>Special orders <small>(spare tire)</small></legend>'+
         '<div class="special-row">'+num('adv-special','How many',d.specialCount===''?String(defaultSpecialFor(d)):d.specialCount,0,99,'orders')+
         '<div class="model-choice" role="radiogroup" aria-label="Models that can be special orders">'+[['T','Model T'],['A','Model A'],['AT','Both']].map(([v,l])=>
           '<label class="seg'+(d.specialModels===v?' on':'')+'"><input type="radio" name="specialModels" id="adv-model-'+v+'" value="'+v+'"'+(d.specialModels===v?' checked':'')+'><span>'+l+'</span></label>').join('')+
         '</div></div>'+
-        '<p class="small muted">Spread evenly through the run, never closer than 240 s apart (the cell\'s capability).</p></fieldset>'+
+        '<p class="small muted">Spread evenly through the run, never closer than '+SPECIAL_GAP_SECONDS+' s apart (the cell\'s capability).</p></fieldset>'+
       '<div id="adv-readout" aria-live="polite">'+advancedReadout(d)+'</div>'+
       '<p id="adv-help" class="small muted">Cycle time is fixed at 60 s. Takt time = cycle time ÷ OEE (60 s at 80% → 75 s). Orders = run time ÷ takt time, rounded down, so the line never overproduces. Each Heijunka packet is released every packet size × takt time. Limits: '+ADV.minMinutes+'–'+ADV.maxMinutes+' min, OEE '+ADV.minOee+'–'+ADV.maxOee+'%, packets of '+ADV.minBatch+'–'+ADV.maxBatch+' cards.</p>'+
       '<p class="schedule-preview-label">Heijunka preview</p><div id="adv-preview">'+previewHTML(result,d)+'</div>'+
     '</div>'+
-    '<p id="mix-help" class="muted">'+scheduleHelp(plan)+' Changing a quantity suggests a matching pattern; you can edit it.</p>'+
-    '<div class="schedule-fields">'+
-    '<div><label for="mix-t-count">Model T quantity</label><input id="mix-t-count" name="tCount" type="number" min="0" max="'+total+'" step="1" inputmode="numeric" required aria-invalid="false" aria-describedby="mix-help" value="'+escapeHTML(d.tCount)+'"></div>'+
-    '<div><label for="mix-a-count">Model A quantity</label><input id="mix-a-count" name="aCount" type="number" min="0" max="'+total+'" step="1" inputmode="numeric" required aria-invalid="false" aria-describedby="mix-help" value="'+escapeHTML(d.aCount)+'"></div>'+
-    '<div class="pattern-field"><label for="mix-pattern">Repeating pattern</label><input id="mix-pattern" name="pattern" type="text" required maxlength="90" pattern="[TtAa\\s]+" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-invalid="false" aria-describedby="pattern-help" value="'+escapeHTML(d.pattern)+'"></div></div>'+
-    '<p id="pattern-help" class="small muted">Use T and A. The pattern repeats to fill '+total+' orders. You may also enter the full '+total+'-letter sequence.</p>'+
-    '<p class="schedule-preview-label">Batch preview</p><output id="mix-preview" class="sequence-preview">'+escapeHTML(preview)+'</output>'+
+    (advancedOpen?'':mixBlock+batchPreviewBlock)+
     '<p id="mix-error" class="schedule-error" role="status" aria-live="polite"></p>'+
     '<div class="row"><button id="apply-schedule" type="submit" class="primary">APPLY SETTINGS</button><button id="schedule-defaults" type="button">'+(d.custom?'USE 2:1 T:A MIX':'USE '+(plan.runMinutes===20?'10T:5A':'20T:10A')+' DEFAULTS')+'</button></div>'+
     '</fieldset><p class="small muted schedule-lock-note">'+(state.start!==null?'Reset Run to change the duration or mix. Saved settings stay selected between runs.':'Apply settings, or press Start Timed Run to apply them and start production.')+'</p></form></section>';
@@ -220,9 +223,9 @@ function clearScheduleErrors(){
   if(el('mix-error'))el('mix-error').textContent='';
 }
 function showScheduleError(result,focus=false){
+  if(result.field.startsWith('adv-')&&!advancedOpen)toggleAdvanced(true);
   clearScheduleErrors();
   const input=el(result.field);if(!input)return;
-  if(result.field.startsWith('adv-')&&!advancedOpen)toggleAdvanced(true);
   input.setCustomValidity(result.error);input.setAttribute('aria-invalid','true');
   input.setAttribute('aria-describedby',input.getAttribute('aria-describedby')+' mix-error');
   el('mix-error').textContent=result.error;
@@ -257,8 +260,7 @@ function rebalanceMix(d,plan,share){
 }
 function currentTShare(d){const t=+d.tCount,a=+d.aCount;return t+a>0&&Number.isFinite(t/(t+a))?t/(t+a):2/3;}
 function toggleAdvanced(open=!advancedOpen){
-  advancedOpen=open;
-  el('adv-panel').hidden=!open;el('adv-toggle').setAttribute('aria-expanded',String(open));
+  advancedOpen=open;rerenderScheduleForm('adv-toggle');
 }
 function useScheduleDefaults(minutes){
   const c=Number(minutes)===20?SHORT_SCHEDULE:DEFAULT_SCHEDULE,d=getScheduleDraft();
