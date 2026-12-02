@@ -202,7 +202,7 @@ function updateClocks(){
   }
 }
 function btn(label,action,cls='',disabled=false){
-  const admin=/^(start|attack|restore|reset|pause|skipBatch|fault|faultClear|qcGood|qcNG|qcUndo)\(/.test(action);
+  const admin=/^(start|attack|restore|reset|pause|skipBatch|fault|faultClear|qcGood|qcNG|qcUndo|timerToggle)\(/.test(action);
   if(admin&&role!=='instructor')return '';
   const mutation=admin||/^complete/.test(action);
   const blocked=disabled||(mutation&&(!online||busy));
@@ -303,7 +303,7 @@ function faultClear(){return command('faultClear');}
 let pointerHeld=null;
 document.addEventListener('pointerdown',e=>{pointerHeld=e.target;},true);
 for(const t of ['pointerup','pointercancel'])document.addEventListener(t,()=>{setTimeout(()=>{pointerHeld=null;},0);},true);
-function canSkip(){return role==='instructor'&&!!state&&state.start!==null&&!state.attack&&state.released<currentPlan().batchCount;}
+function canSkip(){return role==='instructor'&&!STATION_TABS.includes(tab)&&!!state&&state.start!==null&&!state.attack&&state.released<currentPlan().batchCount;}
 function skipBatch(){
   if(!canSkip()||busy||!online)return;
   const ms=nextBatchMs(),n=state.released+1;
@@ -316,7 +316,7 @@ function complete6(){return command('complete6');}
 function complete1(){return command('complete1');}
 function completeSpare(){return command('completeSpare');}
 const ACTIONS={start,attack,restore,reset,pause,skipBatch,fault,faultClear,complete11,complete6,complete1,completeSpare,setTab:t=>setTab(t),
-  qcModel:m=>{qc.model=m==='A'?'A':'T';render();},qcSpare:()=>{qc.spare=!qc.spare;render();},qcGood:()=>logQuality('good'),qcNG:()=>logQuality('ng'),qcUndo,
+  qcModel:m=>{qc.model=m==='A'?'A':'T';render();},qcSpare:()=>{qc.spare=!qc.spare;render();},qcGood:()=>logQuality('good'),qcNG:()=>logQuality('ng'),qcUndo,timerToggle:()=>command('timer',{show:!!state.hideTimer}),
   histGroup:g=>{if(EVENT_GROUPS.some(x=>x[0]===g))hist.group=g;render();},histSort:()=>{hist.oldest=!hist.oldest;render();}};
 document.addEventListener('click',e=>{
   const b=e.target.closest('button[data-action]');

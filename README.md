@@ -379,3 +379,9 @@ current job started (`state.cycle`, production-clock ms, `db/cycle-timer.sql`): 
 starts with the run, a completion restarts that station, and work reaching an idle station
 starts it then (batch releases count from the release time). Pauses and drills freeze it.
 Test: `tests/cycle-timer.sql`.
+
+The instructor dashboard has a **Station cycle timers On/Off** switch (on by default). It hides
+or shows the timer on every station screen at once, is kept through Reset run and saved
+settings, and is logged in the event history (`db/station-timer-toggle.sql`,
+`tests/station-timer-toggle.sql`). The skip-ahead button appears only on the instructor's
+non-station tabs; station links never show it and the server refuses it from them.

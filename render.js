@@ -11,6 +11,12 @@ function pausedScreen(){return '<div class="paused-screen" role="status"><div cl
 function tile(label,value,warn=false){
   return '<div class="tile'+(warn?' warn':'')+'"><div>'+label+'</div><div class="big">'+esc(value)+'</div>'+(warn?'<div class="tile-note">Queue building up</div>':'')+'</div>';
 }
+// Instructor switch: show or hide the cycle/takt timer on every station screen (on by default).
+function timerSwitch(){
+  const on=!state.hideTimer;
+  return '<div class="timer-switch-row">'+btn('<span class="sw" aria-hidden="true"><i></i></span>Station cycle timers <b>'+(on?'On':'Off')+'</b>','timerToggle()','timer-switch'+(on?' on':''))+
+    '<span class="small muted">'+(on?'Every station shows its cycle / takt countdown.':'Hidden on every station screen. The run itself is not affected.')+'</span></div>';
+}
 function dashboard(){
   const plan=currentPlan();
   const t=state.orders.filter(o=>o.model==='T').length,a=state.orders.length-t;
@@ -26,7 +32,7 @@ function dashboard(){
     btn(ransomActive?'Restore production':'Resume','restore()','success icon-resume',!state.attack)+
     '<span class="toolbar-gap" aria-hidden="true"></span>'+
     btn('Ransomware drill','attack()','danger icon-lock',state.attack||!running||hasFault())+btn('Reset run','reset()','outline-danger icon-reset')+
-    '</div><p class="toolbar-hint"><b>Pause</b> stops the run timer, batch releases and every station pad until you press <b>Resume</b>; paused time does not count toward the run. '+
+    '</div>'+timerSwitch()+'<p class="toolbar-hint"><b>Pause</b> stops the run timer, batch releases and every station pad until you press <b>Resume</b>; paused time does not count toward the run. '+
     'The <b>ransomware drill</b> is a controlled simulation; it stops production and counts as downtime in Live OEE.</p></section>';
   // A queue above three cards is highlighted so a bottleneck stands out during the run.
   const q11=queue11().length,q6=queueK(2).length,q1=queueK(1).length;
@@ -131,6 +137,7 @@ function updateTaktTimer(){
   set('.tt-phase',label);set('.tt-num',num);set('.tt-alert',TAKT_WORDS[box.dataset.kind][phase]);
   box.querySelector('.tt-fill').style.width=Math.min(100,e/(takt*1.2)*100).toFixed(2)+'%';
 }
+const STATION_TABS=['Station 11','Station 6','Station 1','Spare Tire'];
 const STATION_TITLES={'Station 11':['STATION 11','Pacemaker'],'Station 6':['STATION 6','Cell 2 replenishment'],'Station 1':['STATION 1','Cell 1 replenishment'],'Spare Tire':['SPARE TIRE','Model T option station']};
 function modelBadge(model){
   const m=model==='A'?'A':'T';
@@ -147,7 +154,7 @@ function station(n){
       modelBadge(m)+doneCounter(n)+
       '<p class="build-option '+(n==='11'&&o.spare?'required':'')+'">'+
       (o.startup?'Initial Model T starter job':n==='11'&&o.spare?'<span class="spare-flag">⚠ SPARE TIRE REQUIRED</span>':'Standard build')+'</p>'+
-      (state.start!==null?taktTimer(n==='11'?'line':'cell',n):'')+'</div>'+
+      (state.start!==null&&!state.hideTimer?taktTimer(n==='11'?'line':'cell',n):'')+'</div>'+
       '<figure class="build-preview"><img alt="Model '+m+' subassembly" src="'+MODELS[n][m]+
       '" width="'+width+'" height="'+height+'" decoding="async"></figure></div>';
   }else if(n==='11'&&state.start!==null&&state.released<currentPlan().batchCount){
@@ -194,7 +201,7 @@ function inventory(){
 function spare(){
   const q=state.spares.find(x=>x.status==='open');
   const work=q?'<div class="station-work"><div class="build-details"><p class="muted">CURRENT SPARE</p><div class="build-model">SPARE TIRE</div>'+
-    doneCounter('Spare')+'<p class="build-option">Model '+(q.model==='A'?'A':'T')+' special order</p>'+(state.start!==null?taktTimer('spare','spare'):'')+'</div>'+
+    doneCounter('Spare')+'<p class="build-option">Model '+(q.model==='A'?'A':'T')+' special order</p>'+(state.start!==null&&!state.hideTimer?taktTimer('spare','spare'):'')+'</div>'+
     '<figure class="build-preview"><img alt="Spare tire with black tread, blue rim and orange center" src="assets/spare-tire.png?v=640" width="640" height="640" decoding="async"></figure></div>':
     '<div class="station-work empty-work"><div><h3>Ready for the next spare</h3><p>Waiting for Model T option order</p>'+(state.start===null?'':doneCounter('Spare'))+'</div></div>';
   return '<section class="panel station-panel">'+work+
@@ -215,12 +222,12 @@ const EVENT_GROUPS=[
   ['withdraw','Withdrawals',t=>/^(ST11_|ST6_|ST1_|SPARE_)/.test(t)],
   ['st15','Station 15 checks',t=>/^ST15_/.test(t)],
   ['down','Downtime',t=>/^(CYBER_ATTACK|RESTORE|CONVEYOR_)/.test(t)],
-  ['run','Run control',t=>/^(START|PAUSE|RESUME|CONFIG_SAVED|RESET)/.test(t)]];
+  ['run','Run control',t=>/^(START|PAUSE|RESUME|CONFIG_SAVED|RESET|TIMER_)/.test(t)]];
 const hist={group:'all',oldest:false};
 const EVENT_LABELS={BATCH_RELEASE:'Batch release',SKIP:'Skipped to release',STARTER_JOBS:'Starter jobs',ST11_WITHDRAW:'Station 11 withdrawal',
   ST6_WITHDRAW_AND_CELL2_REPLENISH:'Station 6 withdrawal',ST6_STARTER_COMPLETE:'Station 6 starter done',ST1_REPLENISH:'Station 1 replenish',
   SPARE_READY:'Spare tire ready',ST15_CHECK:'Station 15 check',ST15_UNDO:'Station 15 undo',CYBER_ATTACK:'Ransomware drill',RESTORE:'Production restored',
-  CONVEYOR_FAULT:'Conveyor fault',CONVEYOR_RESTORED:'Conveyor back up',START:'Run started',PAUSE:'Paused',RESUME:'Resumed',CONFIG_SAVED:'Settings saved'};
+  CONVEYOR_FAULT:'Conveyor fault',CONVEYOR_RESTORED:'Conveyor back up',START:'Run started',PAUSE:'Paused',RESUME:'Resumed',CONFIG_SAVED:'Settings saved',TIMER_SHOWN:'Station timers on',TIMER_HIDDEN:'Station timers off'};
 const eventLabel=t=>EVENT_LABELS[t]||String(t||'');
 function eventHistory(){
   const all=state.events||[],group=EVENT_GROUPS.find(g=>g[0]===hist.group)||EVENT_GROUPS[0];

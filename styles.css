@@ -728,3 +728,13 @@ button.hist-chip.on{background:var(--navy);color:#fff}
 @keyframes tt-blink{50%{background:#7a0f1f}}
 @media(prefers-reduced-motion:reduce){.tt-fill{transition:none}.takt-timer.is-line.phase-over .tt-alert{animation:none}}
 @media(orientation:portrait){.takt-timer{max-width:560px;margin:10px auto 0}}
+/* Instructor switch for the station timers */
+.timer-switch-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+button.timer-switch{display:inline-flex;align-items:center;gap:10px;min-height:40px;padding:6px 14px 6px 8px;font-size:15px;font-weight:650;background:#fff;color:var(--ink);border-radius:999px;box-shadow:inset 0 0 0 1px var(--line)}
+button.timer-switch b{font-weight:800;color:var(--muted-strong)}
+button.timer-switch.on b{color:#17784d}
+.timer-switch .sw{position:relative;width:40px;height:24px;border-radius:999px;background:#c3ccd6;transition:background-color .2s}
+.timer-switch .sw i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(20,40,61,.3);transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+.timer-switch.on .sw{background:#1f9d5c}
+.timer-switch.on .sw i{transform:translateX(16px)}
+@media(prefers-reduced-motion:reduce){.timer-switch .sw,.timer-switch .sw i{transition:none}}
