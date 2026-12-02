@@ -32,7 +32,7 @@ function dashboard(){
     btn(ransomActive?'Restore production':'Resume','restore()','success icon-resume',!state.attack)+
     '<span class="toolbar-gap" aria-hidden="true"></span>'+
     btn('Ransomware drill','attack()','danger icon-lock',state.attack||!running||hasFault())+btn('Reset run','reset()','outline-danger icon-reset')+
-    '</div>'+timerSwitch()+'<p class="toolbar-hint"><b>Pause</b> stops the run timer, batch releases and every station pad until you press <b>Resume</b>; paused time does not count toward the run. '+
+    '</div>'+timerSwitch()+runLabel()+'<p class="toolbar-hint"><b>Pause</b> stops the run timer, batch releases and every station pad until you press <b>Resume</b>; paused time does not count toward the run. '+
     'The <b>ransomware drill</b> is a controlled simulation; it stops production and counts as downtime in Live OEE.</p></section>';
   // A queue above three cards is highlighted so a bottleneck stands out during the run.
   const q11=queue11().length,q6=queueK(2).length,q1=queueK(1).length;
@@ -51,7 +51,7 @@ function dashboard(){
   return (isPaused()?'<div class="incident paused-banner" role="status"><b>Production paused.</b> The run timer, batch releases and all station pads are stopped. Press Resume to continue.</div>':
     state.attack?'<div class="incident" role="status"><b>Ransomware drill active.</b> All station work and the production clock are stopped; this time counts as downtime. Use Restore production to resume.</div>':
     hasFault()?'<div class="incident fault-banner" role="status"><b>Conveyor fault.</b> Stations are stopped while the run clock keeps going; this counts as downtime. Clear it from the Availability card in Live OEE.</div>':'')+
-    (running?controls+metrics+summary+note:controls+settingsPanel()+note+metrics);
+    saveBanner()+(running?controls+metrics+summary+note:controls+settingsPanel()+note+metrics);
 }
 const IMAGE_SIZE={
   '11':{A:[704,609],T:[746,531]},
@@ -222,12 +222,12 @@ const EVENT_GROUPS=[
   ['withdraw','Withdrawals',t=>/^(ST11_|ST6_|ST1_|SPARE_)/.test(t)],
   ['st15','Station 15 checks',t=>/^ST15_/.test(t)],
   ['down','Downtime',t=>/^(CYBER_ATTACK|RESTORE|CONVEYOR_)/.test(t)],
-  ['run','Run control',t=>/^(START|PAUSE|RESUME|CONFIG_SAVED|RESET|TIMER_)/.test(t)]];
+  ['run','Run control',t=>/^(START|PAUSE|RESUME|CONFIG_SAVED|RESET|TIMER_|RUN_)/.test(t)]];
 const hist={group:'all',oldest:false};
 const EVENT_LABELS={BATCH_RELEASE:'Batch release',SKIP:'Skipped to release',STARTER_JOBS:'Starter jobs',ST11_WITHDRAW:'Station 11 withdrawal',
   ST6_WITHDRAW_AND_CELL2_REPLENISH:'Station 6 withdrawal',ST6_STARTER_COMPLETE:'Station 6 starter done',ST1_REPLENISH:'Station 1 replenish',
   SPARE_READY:'Spare tire ready',ST15_CHECK:'Station 15 check',ST15_UNDO:'Station 15 undo',CYBER_ATTACK:'Ransomware drill',RESTORE:'Production restored',
-  CONVEYOR_FAULT:'Conveyor fault',CONVEYOR_RESTORED:'Conveyor back up',START:'Run started',PAUSE:'Paused',RESUME:'Resumed',CONFIG_SAVED:'Settings saved',TIMER_SHOWN:'Station timers on',TIMER_HIDDEN:'Station timers off'};
+  CONVEYOR_FAULT:'Conveyor fault',CONVEYOR_RESTORED:'Conveyor back up',START:'Run started',PAUSE:'Paused',RESUME:'Resumed',CONFIG_SAVED:'Settings saved',TIMER_SHOWN:'Station timers on',TIMER_HIDDEN:'Station timers off',RUN_LABEL:'Run type / group',RUN_SAVED:'Saved to history'};
 const eventLabel=t=>EVENT_LABELS[t]||String(t||'');
 function eventHistory(){
   const all=state.events||[],group=EVENT_GROUPS.find(g=>g[0]===hist.group)||EVENT_GROUPS[0];
@@ -235,7 +235,7 @@ function eventHistory(){
   if(hist.oldest)rows=rows.slice().reverse();
   const chips=EVENT_GROUPS.map(([k,label,f])=>'<button type="button" class="hist-chip'+(hist.group===k?' on':'')+'" data-action="histGroup" data-arg="'+k+'" aria-pressed="'+(hist.group===k)+'">'+
     label+' <span class="hist-count">'+all.filter(ev=>f(ev.type)).length+'</span></button>').join('');
-  return '<div class="panel"><div class="hist-head"><div><h2>Event history</h2><p class="small muted">Chicago time · '+rows.length+' of '+all.length+' events</p></div>'+
+  return '<div class="panel"><div class="hist-head"><div><h2>Event log · current run</h2><p class="small muted">Chicago time · '+rows.length+' of '+all.length+' events</p></div>'+
     '<button type="button" class="hist-sort" data-action="histSort" aria-label="Sort by time, currently '+(hist.oldest?'oldest':'newest')+' first">'+
     '<span class="hist-arrow'+(hist.oldest?' up':'')+'" aria-hidden="true"></span>'+(hist.oldest?'Oldest first':'Newest first')+'</button></div>'+
     '<div class="hist-chips" role="group" aria-label="Filter events">'+chips+'</div>'+
@@ -279,7 +279,7 @@ function render(){
   else if(tab.startsWith('Station '))h=station(tab.slice(8));
   else if(tab==='Spare Tire')h=spare();
   else if(tab==='Inventory')h=inventory();
-  else h=eventHistory();
+  else h=savedRuns()+eventHistory();
   // Leave an unchanged station's DOM and image intact during background checks.
   if(h!==renderedContent){
     // Keep keyboard focus on the same control when the view is rebuilt.

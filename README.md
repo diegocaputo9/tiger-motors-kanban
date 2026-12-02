@@ -87,10 +87,10 @@ refresh or reopening the site never asks for it again (by request).
 ## Production and interruption
 
 - Default **40-minute** run: **30 orders, 20 Model T and 10 Model A**, with
-  **TTATTA** repeated in each six-vehicle batch. Releases occur at minutes
-  **0, 8, 16, 24 and 32** (480 seconds apart).
+  **ATTATT** repeated in each six-vehicle batch (Model A leads: ATT, not TTA).
+  Releases occur every **7.5 minutes** (450 seconds apart).
 - Optional **20-minute** run: **15 orders, 10 Model T and 5 Model A**, with the
-  same **TTATTA** pattern repeated (batches **TTAT · TATT · ATTA · TTA**). Releases occur at
+  same **ATTATT** pattern repeated (batches **ATTA · TTAT · TATT · ATT**). Releases occur at
   minutes **0, 5, 10 and 15** (300 seconds apart), in batches of **4, 4, 4 and 3**.
   The final three-card batch prevents an unintended sixteenth order.
 - The Dashboard lets the instructor select the run length and edit both quantities
@@ -385,3 +385,23 @@ or shows the timer on every station screen at once, is kept through Reset run an
 settings, and is logged in the event history (`db/station-timer-toggle.sql`,
 `tests/station-timer-toggle.sql`). The skip-ahead button appears only on the instructor's
 non-station tabs; station links never show it and the server refuses it from them.
+
+## Run history (2026-12-02)
+
+- **Label the run** on the Dashboard: run type (**Mass**, **Lean**, **Kaizen**, **Training**) and
+  group (**Tigers** Mon, **Jungle** Tue, **Eagles** Wed, **Industry** guests). The choice is kept
+  across Reset run and saved settings, so consecutive runs of the same group keep it.
+- **Mass production**: students do not use the Kanban screens. Log every vehicle at Station 15
+  (Live OEE); Performance then counts those checks instead of Station 11 completions.
+- **Saving**: from 80 % of the run time the Dashboard shows *Finish & save run*; when the run time
+  is reached it asks once; Reset run past 80 % offers *Save & reset* / *Reset without saving*.
+  The server computes OEE, A, P and Q exactly like Live OEE and stores them with the date, start and
+  end time, the Station 15 tags and the full event log. Saving again updates the same entry.
+- **History tab**: every saved run (kept until deleted there or in Supabase), filters by group and
+  type, Station 15 tags per run, *Edit* (fix the type or group) and *Delete*. **OEE by group**
+  compares Tigers, Jungle and Eagles per semester (Spring Jan–May, Summer Jun–Jul, Fall Aug–Dec);
+  Industry runs are listed but left out. *Download CSV* exports every run for analysis.
+- Storage: `kanban_private.run_history` (instructor link only, through `public.kanban_run_history`).
+  A 40-minute run is roughly 10–40 kB including its event log, so years of runs stay well under 5 MB.
+- Database: `db/run-history.sql`; fixture test `tests/run-history.sql`.
+

@@ -1,6 +1,6 @@
 'use strict';
-const DEFAULT_SCHEDULE={runMinutes:40,tCount:20,aCount:10,pattern:'TTATTA'};
-const SHORT_SCHEDULE={runMinutes:20,tCount:10,aCount:5,pattern:'TTATTA'};
+const DEFAULT_SCHEDULE={runMinutes:40,tCount:20,aCount:10,pattern:'ATTATT'};
+const SHORT_SCHEDULE={runMinutes:20,tCount:10,aCount:5,pattern:'ATTATT'};
 // Advanced (beta) limits. Cycle time is fixed at 60 s until further notice.
 const CYCLE_SECONDS=60,SPECIAL_GAP_SECONDS=225,ADV={minMinutes:5,maxMinutes:90,minOee:50,maxOee:100,minBatch:1,maxBatch:10};
 let scheduleDraft=null,scheduleGeneration=null,advancedOpen=null;
@@ -71,9 +71,10 @@ function getScheduleDraft(){
   return scheduleDraft;
 }
 function suggestedPattern(tCount,total=30,batchSize=6){
-  // Prefer the familiar six-letter rhythm (TTATTA for a 2:1 mix), then the batch
+  // Prefer the familiar six-letter rhythm (ATTATT for a 2:1 mix), then the batch
   // size, then any length whose repetition gives exactly the chosen quantities.
-  const spread=(length,t)=>Array.from({length},(_,i)=>Math.ceil((i+1)*t/length)>Math.ceil(i*t/length)?'T':'A').join('');
+  // Model A leads each group (ATT, not TTA), spread as evenly as possible.
+  const spread=(length,t)=>Array.from({length},(_,i)=>Math.ceil((i+1)*(length-t)/length)>Math.ceil(i*(length-t)/length)?'A':'T').join('');
   const lengths=[6,batchSize,...Array.from({length:total},(_,i)=>i+1)];
   for(const length of lengths){
     if(length>total)continue;

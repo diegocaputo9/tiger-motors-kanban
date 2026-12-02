@@ -194,6 +194,7 @@ function updateClocks(){
   const skip=el('skip-batch');
   if(skip){skip.hidden=!canSkip();skip.disabled=busy||!online;}
   updateTaktTimer();
+  runSaveTick();
   const big=el('station-countdown');
   if(big&&state){
     const ms=nextBatchMs(),text=!online?'--:--':formatMMSS(ms);
@@ -202,7 +203,7 @@ function updateClocks(){
   }
 }
 function btn(label,action,cls='',disabled=false){
-  const admin=/^(start|attack|restore|reset|pause|skipBatch|fault|faultClear|qcGood|qcNG|qcUndo|timerToggle)\(/.test(action);
+  const admin=/^(start|attack|restore|reset|pause|skipBatch|fault|faultClear|qcGood|qcNG|qcUndo|timerToggle|runSave)\(/.test(action);
   if(admin&&role!=='instructor')return '';
   const mutation=admin||/^complete/.test(action);
   const blocked=disabled||(mutation&&(!online||busy));
@@ -284,7 +285,7 @@ async function start(){
   try{if(scheduleIsDirty()&&!await applySchedule())return;await command('start');}
   finally{starting=false;}
 }
-function reset(){if(confirm('Reset the shared run on ALL connected devices?\n\nThis clears completed work, inventory and history for the current run. Station links and saved settings stay the same.'))return command('reset');}
+function reset(){if(needsSavePrompt())return openRunDialog('reset');if(confirm('Reset the shared run on ALL connected devices?\n\nThis clears completed work, inventory and history for the current run. Station links and saved settings stay the same.'))return command('reset');}
 function attack(){if(confirm('Trigger the ransomware simulation on ALL connected screens?\n\nStation work and the production clock pause until you press Restore Production.'))return command('attack');}
 function restore(){return command('restore');}
 function pause(){if(confirm('Pause production on ALL screens?\n\nThe run timer, batch releases and every station pad stop until you press Resume Production.'))return command('pause');}
