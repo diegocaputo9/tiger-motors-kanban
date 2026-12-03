@@ -418,3 +418,12 @@ non-station tabs; station links never show it and the server refuses it from the
 - Live OEE gauge subtitles wrap to a second line instead of being cut off; two lines are reserved so
   the cards keep a fixed height.
 
+## Fast-forward counts in Live OEE (2026-12-03)
+
+- The instructor skip-ahead (fast-forward) now counts as run time that passed in Live OEE and in
+  saved runs: Availability's planned/up time and Performance's takt target move with the run clock,
+  and the chart jumps forward (nothing is built during the skipped time).
+- The server records each skip in `state.skips` [{at, ms}] (cleared by Reset; never sent to
+  stations); `run_metrics` adds it to the elapsed time and reports `skippedMs`.
+- Database: `db/skip-oee.sql`; fixture test `tests/skip-oee.sql`.
+

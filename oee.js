@@ -16,6 +16,12 @@ function oeeStops(now){
 }
 // In a mass production run the students do not use the Kanban screens: Performance counts the
 // vehicles checked at Station 15 instead of Station 11 completions (kanban_private.run_metrics agrees).
+// Fast-forward (instructor skip-ahead) jumps the run clock; the server records each jump in
+// state.skips [{at, ms}]. Live OEE counts that time as run time that passed: it raises planned and
+// up time (Availability) and the takt target (Performance). runT(t) = run time at wall time t;
+// elapsed counts every recorded skip (the client clock can trail the server's skip stamp by a few ms).
+const skippedBefore=t=>(state?.skips||[]).reduce((n,x)=>n+(+x.at<=t?Math.max(0,+x.ms):0),0);
+const runT=t=>t-state.start+skippedBefore(t);
 const isMassRun=(type=state?.label?.type)=>type==='mass';
 function oeeStats(now=serverNow(),type=state?.label?.type){
   if(!state)return null;
@@ -25,7 +31,7 @@ function oeeStats(now=serverNow(),type=state?.label?.type){
     produced:0,expected:0,inspected:0,good:0,ng:0,A:null,P:null,Q:null,oee:null,quality:[]};
   const stops=oeeStops(now);
   const sum=k=>stops.filter(x=>x.kind===k).reduce((n,x)=>n+Math.max(0,x.to-x.from),0);
-  const pauseMs=sum('pause'),ransomMs=sum('ransom'),faultMs=sum('fault'),downMs=ransomMs+faultMs,elapsed=Math.max(0,now-state.start);
+  const pauseMs=sum('pause'),ransomMs=sum('ransom'),faultMs=sum('fault'),downMs=ransomMs+faultMs,elapsed=Math.max(0,now-state.start+skippedBefore(Infinity));
   const planned=Math.max(0,elapsed-pauseMs),up=Math.max(0,planned-downMs);
   const q=state.quality||[],good=q.filter(x=>x.ok).length,mass=isMassRun(type);
   const produced=mass?q.length:state.completed||0,expected=Math.min(plan.totalOrders,up/takt);
@@ -47,12 +53,12 @@ function paceChart(s){
   const W=720,H=270,L=44,R=14,T=14,B=34,total=s.plan.totalOrders;
   const xMax=Math.max(s.plan.runMinutes*60000+s.pauseMs,s.elapsed,60000);
   const x=t=>L+(W-L-R)*Math.min(1,t/xMax),y=n=>T+(H-T-B)*(1-n/total);
-  const pausedBefore=t=>s.stops.filter(p=>p.kind==='pause').reduce((n,p)=>n+Math.max(0,Math.min(t,p.to-state.start)-(p.from-state.start)),0);
+  const pausedBefore=t=>s.stops.filter(p=>p.kind==='pause').reduce((n,p)=>n+Math.max(0,Math.min(t,runT(p.to))-runT(p.from)),0);
   const target=t=>Math.min(total,Math.max(0,t-pausedBefore(t))/s.takt);
   const pts=n=>Array.from({length:n+1},(_,i)=>xMax*i/n);
   const line=ts=>ts.map((t,i)=>(i?'L':'M')+x(t).toFixed(1)+' '+y(target(t)).toFixed(1)).join(' ');
   const past=pts(120).filter(t=>t<=s.elapsed).concat(s.elapsed),future=[s.elapsed].concat(pts(120).filter(t=>t>s.elapsed));
-  const done=s.idle?[]:s.mass?s.quality.map(q=>+q.at-state.start).sort((a,b)=>a-b):(state.orders||[]).filter(o=>o.status==='complete'&&o.doneAt).map(o=>+o.doneAt-state.start).sort((a,b)=>a-b);
+  const done=s.idle?[]:s.mass?s.quality.map(q=>runT(+q.at)).sort((a,b)=>a-b):(state.orders||[]).filter(o=>o.status==='complete'&&o.doneAt).map(o=>runT(+o.doneAt)).sort((a,b)=>a-b);
   let path='M'+x(0)+' '+y(0),n=0;
   for(const t of done){path+=' H'+x(t).toFixed(1)+' V'+y(++n).toFixed(1);}
   path+=' H'+x(s.elapsed).toFixed(1);
@@ -60,7 +66,7 @@ function paceChart(s){
   for(let m=0;m*60000<=xMax;m+=step)ticks.push(m);
   const yTicks=[0,Math.round(total/2),total];
   return '<svg class="pace-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Vehicles completed: '+s.produced+'; target now: '+Math.floor(s.expected)+'">'+
-    s.stops.map(p=>'<rect class="band-'+p.kind+'" x="'+x(p.from-state.start).toFixed(1)+'" y="'+T+'" width="'+Math.max(1.5,x(p.to-state.start)-x(p.from-state.start)).toFixed(1)+'" height="'+(H-T-B)+'"/>').join('')+
+    s.stops.map(p=>'<rect class="band-'+p.kind+'" x="'+x(runT(p.from)).toFixed(1)+'" y="'+T+'" width="'+Math.max(1.5,x(runT(p.to))-x(runT(p.from))).toFixed(1)+'" height="'+(H-T-B)+'"/>').join('')+
     yTicks.map(v=>'<line class="grid-line" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text class="axis" x="'+(L-8)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text>').join('')+
     ticks.map(m=>'<text class="axis" x="'+x(m*60000)+'" y="'+(H-10)+'" text-anchor="middle">'+m+'′</text>').join('')+
     '<path class="target-line" d="'+line(past)+'"/><path class="target-line future" d="'+line(future)+'"/>'+
@@ -71,7 +77,7 @@ function paceChart(s){
 function uptimeBar(s){
   const W=720,H=26,span=Math.max(s.elapsed,1),x=t=>W*Math.min(1,Math.max(0,t)/span);
   return '<svg class="uptime-bar" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true"><rect class="seg-up" x="0" y="0" width="'+W+'" height="'+H+'" rx="6"/>'+
-    s.stops.map(p=>'<rect class="seg-'+p.kind+'" x="'+x(p.from-state.start).toFixed(1)+'" y="0" width="'+Math.max(2,x(p.to-state.start)-x(p.from-state.start)).toFixed(1)+'" height="'+H+'"/>').join('')+'</svg>';
+    s.stops.map(p=>'<rect class="seg-'+p.kind+'" x="'+x(runT(p.from)).toFixed(1)+'" y="0" width="'+Math.max(2,x(runT(p.to))-x(runT(p.from))).toFixed(1)+'" height="'+H+'"/>').join('')+'</svg>';
 }
 function qualityBars(s){
   const rows=['A','T'].map(m=>{const e=s.quality.filter(q=>q.model===m);return [m,e.filter(q=>q.ok).length,e.filter(q=>!q.ok).length];});
@@ -100,7 +106,7 @@ function oeeLive(){
     gauge('Performance',s.P,idle?'Built vs target at takt '+Math.round(s.takt/1000)+' s':s.P==null?'Starts after the first takt ('+Math.round(s.takt/1000)+' s)':s.produced+(s.mass?' checked':' built')+' vs '+s.expected.toFixed(1)+' at takt')+
     gauge('Quality',s.Q,s.inspected?s.good+' Good of '+s.inspected+' inspected':'No Station 15 checks yet')+'</div></section>'+
     '<section class="panel"><div class="chart-head"><h3>Production vs target</h3><ul class="chart-legend"><li class="lg-actual">'+(s.mass?'Checked at Station 15 (mass production)':'Completed at Station 11')+'</li><li class="lg-target">Target at takt '+Math.round(s.takt/1000)+' s</li><li class="lg-ransom">Ransomware</li><li class="lg-fault">Conveyor fault</li><li class="lg-pause">Paused</li></ul></div>'+
-    paceChart(s)+(idle?'<p class="pace-note">Target: <b>'+s.plan.totalOrders+'</b> vehicles in '+s.plan.runMinutes+' min · one every '+Math.round(s.takt/1000)+' s</p>':'<p class="pace-note"><b>'+s.produced+'</b> built · should be <b>'+Math.floor(s.expected)+'</b> by now · '+
+    paceChart(s)+(idle?'<p class="pace-note">Target: <b>'+s.plan.totalOrders+'</b> vehicles in '+s.plan.runMinutes+' min · one every '+Math.round(s.takt/1000)+' s</p>':'<p class="pace-note"><b>'+s.produced+'</b> '+(s.mass?'checked':'built')+' · should be <b>'+Math.floor(s.expected)+'</b> by now · '+
     (s.produced-Math.floor(s.expected)>=0?'<span class="ahead">on pace</span>':'<span class="behind">'+(Math.floor(s.expected)-s.produced)+' behind</span>')+'</p>')+
     '<h3>Uptime</h3>'+uptimeBar(s)+'<p class="uptime-legend"><span class="lg-up">Up '+mmss(s.up)+'</span><span class="lg-ransom">Ransomware '+mmss(s.ransomMs)+'</span><span class="lg-fault">Conveyor fault '+mmss(s.faultMs)+'</span><span class="lg-pause">Paused '+mmss(s.pauseMs)+'</span></p></section>'+
     '<section class="panel"><h3>Quality at Station 15</h3>'+qualityBars(s)+'<p class="small muted">'+s.inspected+' inspected · '+specials+' special orders · first-pass yield '+pct(s.Q)+'</p></section>';
