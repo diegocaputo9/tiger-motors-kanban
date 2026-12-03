@@ -17,19 +17,19 @@ const teamName=k=>TEAMS.find(x=>x[0]===k)?.[1]||'Not set';
 // are matched by area so the tall tiger and the wide wordmark/eagle read as the same size.
 const TEAM_LOGOS=new Set(['tigers','jungle','eagles']);
 const teamLogo=(k,cls='')=>TEAM_LOGOS.has(k)?'<img class="team-logo tl-'+k+(cls?' '+cls:'')+'" src="assets/teams/'+k+'.png" alt="" draggable="false">':'';
-// The selected group's logo: a badge in the header on Live OEE and the station screens, and a
-// faint watermark behind Live OEE. Stations get only the group (state.team), never the run type.
+// The selected group's logo: on Live OEE a badge in the header plus a faint watermark; on the
+// station screens a group card in the time row. Stations get only the group (state.team).
 let paintedMark='';
 function paintTeamMark(isStation){
-  const k=role==='instructor'?state.label?.team:state.team,show=TEAM_LOGOS.has(k)&&(isStation||tab==='OEE');
-  const key=show?k+(isStation?'|s':'|o'):'';
+  const k=role==='instructor'?state.label?.team:state.team,has=TEAM_LOGOS.has(k);
+  const oee=has&&!isStation&&tab==='OEE',st=has&&isStation,key=oee?k+'|o':st?k+'|s':'';
   if(key===paintedMark)return;
   paintedMark=key;
-  const badge=document.getElementById('team-badge');
-  badge.innerHTML=show?teamLogo(k)+(isStation?'':'<span>'+esc(teamName(k))+'</span>'):'';
-  badge.hidden=!show;
-  if(show)badge.setAttribute('aria-label','Group: '+teamName(k));else badge.removeAttribute('aria-label');
-  if(show&&!isStation)document.body.dataset.team=k;else delete document.body.dataset.team;
+  const badge=document.getElementById('team-badge'),chip=document.getElementById('group-chip');
+  badge.innerHTML=oee?teamLogo(k)+'<span>'+esc(teamName(k))+'</span>':'';badge.hidden=!oee;
+  chip.innerHTML=st?teamLogo(k)+'<b>'+esc(teamName(k))+'</b>':'';chip.hidden=!st;
+  for(const [el,on] of [[badge,oee],[chip,st]])if(on)el.setAttribute('aria-label','Group: '+teamName(k));else el.removeAttribute('aria-label');
+  if(oee)document.body.dataset.team=k;else delete document.body.dataset.team;
 }
 const SAVE_AT=.8;
 const runDateFmt=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',weekday:'short',month:'short',day:'numeric',year:'numeric'});

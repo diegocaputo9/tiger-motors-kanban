@@ -12,15 +12,15 @@
   <link rel="icon" href="assets/favicon-32.png?v=20261201" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261201" sizes="180x180">
   <meta name="theme-color" content="#14283d">
-  <link rel="stylesheet" href="styles.css?v=20261203-skip">
+  <link rel="stylesheet" href="styles.css?v=20261203-groupchip">
   <script src="config.js?v=20261117-spare-tire" defer></script>
   <script src="vendor/supabase-2.119.0.js" defer></script>
-  <script src="qr.js?v=20261203-skip" defer></script>
-  <script src="app.js?v=20261203-skip" defer></script>
-  <script src="schedule.js?v=20261203-skip" defer></script>
-  <script src="render.js?v=20261203-skip" defer></script>
-  <script src="oee.js?v=20261203-skip" defer></script>
-  <script src="history.js?v=20261203-skip" defer></script>
+  <script src="qr.js?v=20261203-groupchip" defer></script>
+  <script src="app.js?v=20261203-groupchip" defer></script>
+  <script src="schedule.js?v=20261203-groupchip" defer></script>
+  <script src="render.js?v=20261203-groupchip" defer></script>
+  <script src="oee.js?v=20261203-groupchip" defer></script>
+  <script src="history.js?v=20261203-groupchip" defer></script>
 </head>
 <body>
   <header><h1>Tiger Motors | Digital Heijunka &amp; Kanban</h1><div>Shared training run · touchscreen or Enter</div><span id="team-badge" role="img" hidden></span></header>
@@ -30,6 +30,7 @@
     <div class="clock-chip"><span>Chicago time</span><time id="wall-clock">--:--:--</time></div>
     <div class="clock-chip"><span id="run-clock-label">Run time</span><strong id="run-clock">00:00:00</strong></div>
     <div class="clock-chip batch-chip"><div><span>Batch schedule</span><strong id="batch-clock">Waiting for production</strong></div><button type="button" id="skip-batch" class="skip-button" data-action="skipBatch" hidden aria-label="Skip ahead to the next batch release" title="Skip ahead to the next batch release (demo and testing only)"><i></i><i></i></button></div>
+    <div class="clock-chip" id="group-chip" role="img" hidden></div>
   </section>
   <section id="setup" class="setup panel">
     <h2>One production line. Permanent station links.</h2>

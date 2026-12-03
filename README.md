@@ -412,8 +412,9 @@ non-station tabs; station links never show it and the server refuses it from the
 - Dashboard (and the save dialog): each group button shows its logo left of the name; button size unchanged.
 - Live OEE: the selected group's logo in a small frosted badge at the top right of the header, plus
   one large, very faint watermark over the screen (multiply blend, clicks pass through, not tiled).
-- Stations: only the badge, absolutely placed in the header corner, so the no-scroll iPad layouts
-  do not move. Stations receive just the group (`team`), never the run type
+- Stations: a group card (logo + name) at the end of the time row, the same height as the Run time
+  and Batch schedule cards, so the no-scroll iPad layouts and the Next button do not move
+  (chosen from five iPad mock-ups on 2026-12-03). Stations receive just the group (`team`), never the run type
   (`db/station-team-logo.sql`, fixture test `tests/station-team-logo.sql`). Industry has no logo.
 - Live OEE gauge subtitles wrap to a second line instead of being cut off; two lines are reserved so
   the cards keep a fixed height.

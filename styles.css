@@ -79,7 +79,7 @@ td,th{padding:7px}
 }
 @media(max-width:650px){#clocks{padding:0 8px;gap:8px}
 .clock-chip{min-width:140px;padding:10px 12px}
-.clock-chip:last-child{flex-basis:100%}
+.clock-chip.batch-chip{flex-basis:100%}
 }
 /* Station workstations fit the visible Safari viewport; the work area absorbs
    image differences while the action row keeps its own stable track. */
@@ -138,7 +138,7 @@ body.station-screen{
 @media(orientation:portrait){
   .station-screen #clocks{gap:6px}
   .station-screen .clock-chip{padding:9px 10px}
-  .station-screen .clock-chip:last-child{flex-basis:auto;flex:1.5}
+  .station-screen .clock-chip.batch-chip{flex-basis:auto;flex:1.5}
   .station-panel{padding:20px;gap:16px}
   .station-work:not(.empty-work){grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:12px;text-align:center}
   .station-work .build-option{justify-content:center;min-height:1.6em}
@@ -838,23 +838,25 @@ button.mini.danger-text{background:transparent;color:var(--danger)}
 .run-seg .seg-btn .team-logo{margin-right:1px}
 .run-seg .seg-btn:not(.on) .team-logo{opacity:.82}
 
-/* Header badge: a small frosted plate so the navy parts of each logo stay visible on the
-   navy header. Absolutely placed on stations so the station layout does not move. */
+/* Header badge (instructor Live OEE): a small frosted plate so the navy parts of each logo stay
+   visible on the navy header. */
 header{position:relative}
 body:not(.station-screen) header>div{margin-left:auto}
 #team-badge{display:inline-flex;align-items:center;gap:8px;align-self:center;padding:4px 10px;border-radius:10px;
   background:rgba(255,255,255,.93);color:var(--ink);font-size:13px;font-weight:700;letter-spacing:.01em;
   box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px rgba(255,255,255,.6),0 2px 10px rgba(0,0,0,.18)}
-#team-badge[hidden]{display:none}
+#team-badge[hidden],.station-screen #team-badge{display:none}
 #team-badge .team-logo.tl-tigers{--tl-h:28px}
 #team-badge .team-logo.tl-jungle,#team-badge .team-logo.tl-eagles{--tl-h:19px}
-.station-screen #team-badge{position:absolute;top:50%;right:max(16px,env(safe-area-inset-right,0px));transform:translateY(-50%);padding:3px 9px;border-radius:9px}
-.station-screen #team-badge .team-logo.tl-tigers{--tl-h:34px}
-.station-screen #team-badge .team-logo.tl-jungle,.station-screen #team-badge .team-logo.tl-eagles{--tl-h:24px}
-@media(max-height:900px) and (orientation:portrait),(max-width:900px){
-  .station-screen #team-badge .team-logo.tl-tigers{--tl-h:28px}
-  .station-screen #team-badge .team-logo.tl-jungle,.station-screen #team-badge .team-logo.tl-eagles{--tl-h:19px}
-}
+
+/* Stations (option 3, 2026-12-03): a group card at the end of the time row, same height as the
+   Run time / Batch schedule cards, so the work area and the Next button do not move. */
+#group-chip{display:none}
+.station-screen #group-chip:not([hidden]){display:flex;align-items:center;gap:12px;flex:0 0 auto;min-width:0;padding:4px 18px}
+#group-chip b{font-size:18px;font-weight:800;color:var(--navy);white-space:nowrap}
+#group-chip .team-logo.tl-tigers{--tl-h:50px}
+#group-chip .team-logo.tl-jungle,#group-chip .team-logo.tl-eagles{--tl-h:35px}
+@media(orientation:portrait){.station-screen #group-chip:not([hidden]){padding:4px 14px;gap:10px}}
 
 /* Live OEE watermark: one large, very faint group logo laid over the screen like a paper
    watermark (multiply blend, so it tints instead of covering; clicks pass through). No tiling,
