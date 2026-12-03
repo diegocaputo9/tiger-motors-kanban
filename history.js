@@ -90,13 +90,57 @@ function runDialogEl(){
   if(!d){
     d=document.createElement('dialog');d.id='run-dialog';d.setAttribute('aria-labelledby','run-dialog-title');document.body.append(d);
     d.addEventListener('close',()=>{dlg.mode=null;dlg.run=null;});
-    d.addEventListener('click',e=>{if(e.target===d&&!dlg.busy)d.close();});
+    d.addEventListener('click',e=>{if(e.target===d&&!dlg.busy&&dlg.mode!=='add')d.close();});
   }
   return d;
 }
+// ---- Manual entry (instructor): a run that was not saved, or was deleted by mistake ------------
+// Date and start time are Chicago time, like the rest of History. OEE fills in as A × P × Q until
+// the instructor types a value of their own.
+const chicagoParts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function chicagoMs(date,time){
+  const [y,mo,d]=date.split('-').map(Number),[h,mi]=time.split(':').map(Number),want=Date.UTC(y,mo-1,d,h,mi);
+  let t=want;
+  for(let i=0;i<3;i++){const p=Object.fromEntries(chicagoParts.formatToParts(new Date(t)).map(x=>[x.type,+x.value]));
+    t+=want-Date.UTC(p.year,p.month-1,p.day,p.hour%24,p.minute);}
+  return t;
+}
+function chicagoToday(){const p=Object.fromEntries(chicagoParts.formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;}
+const pctIn=v=>{if(v===''||v==null)return null;const n=Number(v);return Number.isFinite(n)&&n>=0&&n<=100?n:NaN;};
+function addFormState(){
+  const f=dlg.form,A=pctIn(f.A),P=pctIn(f.P),Q=pctIn(f.Q),O=pctIn(f.oee),min=Number(f.minutes);
+  const errs=[];
+  if(!f.date||!f.time)errs.push(!f.date?'the date and start time':'the start time');
+  if(!(Number.isInteger(min)&&min>=1&&min<=600))errs.push('a run length of 1–600 min');
+  if([A,P,Q].some(v=>v==null||Number.isNaN(v))||Number.isNaN(O))errs.push('availability, performance and quality (0–100%; OEE too if you type it)');
+  if(f.date&&f.date>chicagoToday())errs.push('a date that is not in the future');
+  return {ok:!errs.length&&!!dlg.type&&!!dlg.team,errs,A,P,Q,O,min};
+}
+function autoOee(){const f=dlg.form,A=pctIn(f.A),P=pctIn(f.P),Q=pctIn(f.Q);
+  return [A,P,Q].every(v=>v!=null&&!Number.isNaN(v))?String(Math.round(A*P*Q/1e4*10)/10):'';}
+function addFormHTML(){
+  const f=dlg.form,st=addFormState(),field=(name,label,attrs,unit='')=>'<label class="af-field"><span>'+label+'</span><span class="af-input">'+
+    '<input name="'+name+'" value="'+esc(f[name])+'" '+attrs+(dlg.busy?' disabled':'')+'>'+(unit?'<i>'+unit+'</i>':'')+'</span></label>';
+  const pctAttrs='type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="0–100"';
+  return '<div class="af-grid af-when">'+field('date','Date','type="date" required max="'+chicagoToday()+'" min="2020-01-01"')+field('time','Start time','type="time" required')+
+      field('minutes','Run length','type="number" inputmode="numeric" min="1" max="600" step="1" required','min')+'</div>'+
+    '<div class="af-grid af-kpis">'+field('oee','OEE',pctAttrs+' aria-describedby="af-oee-hint"','%')+field('A','Availability',pctAttrs+' required','%')+
+      field('P','Performance',pctAttrs+' required','%')+field('Q','Quality',pctAttrs+' required','%')+'</div>'+
+    '<p class="small muted af-hint" id="af-oee-hint">OEE fills in as A × P × Q; type your own value to override it.</p>'+
+    '<label class="af-field af-note"><span>Note <small>(optional)</small></span><span class="af-input"><input name="note" maxlength="300" value="'+esc(f.note)+'" placeholder="e.g. Re-entered from the paper log"'+(dlg.busy?' disabled':'')+'></span></label>'+
+    (st.errs.length&&dlg.tried?'<p class="rd-need">Please enter '+esc(st.errs.join(' · '))+'.</p>':'');
+}
+document.addEventListener('input',e=>{
+  const i=e.target;
+  if(dlg.mode!=='add'||!i.name||!i.closest('#run-dialog'))return;
+  dlg.form[i.name]=i.value;
+  if(i.name==='oee')dlg.oeeTyped=i.value!=='';
+  if(['A','P','Q'].includes(i.name)&&!dlg.oeeTyped){const v=autoOee(),o=el('run-dialog').querySelector('input[name="oee"]');dlg.form.oee=v;if(o)o.value=v;}
+});
 function openRunDialog(mode,run=null){
   const l=run?{type:run.type,team:run.team}:(state.label||{});
-  Object.assign(dlg,{mode,run,type:l.type||null,team:l.team||null,busy:false,error:''});
+  Object.assign(dlg,{mode,run,type:l.type||null,team:l.team||null,busy:false,error:'',tried:false});
+  if(mode==='add'){dlg.type=null;dlg.team=null;dlg.form={date:chicagoToday(),time:'',minutes:'40',oee:'',A:'',P:'',Q:'',note:''};dlg.oeeTyped=false;}
   const d=runDialogEl();d.innerHTML=runDialogHTML();
   if(!d.open)d.showModal();
 }
@@ -106,6 +150,7 @@ function statPills(m){
     '<div class="rd-stat tone-'+toneOf(v)+(i?'':' main')+'"><span>'+n+'</span><b>'+pct(v)+'</b></div>').join('')+'</div>';
 }
 function runDialogHTML(){
+  if(dlg.mode==='add')return addDialogHTML();
   const edit=dlg.mode==='edit',r=dlg.run;
   let when,stats,s15;
   if(edit){when=r.start;stats=r.metrics;s15=r.metrics;}
@@ -117,8 +162,9 @@ function runDialogHTML(){
   const go=edit?'Save changes':dlg.mode==='reset'?'Save &amp; reset':'Save to History';
   return '<div class="run-sheet"><h2 id="run-dialog-title">'+title+'</h2>'+
     '<p class="rd-when">'+esc(runDateFmt.format(+when))+' · '+esc(runTimeFmt.format(+when))+' – '+esc(runTimeFmt.format(+end))+(edit?' · '+esc(r.runMinutes)+' min run':'')+'</p>'+
-    statPills(stats)+'<p class="small muted rd-s15">Station 15: '+esc(s15.good)+' Good · '+esc(s15.ng)+' NG of '+esc(s15.inspected)+' inspected'+
-    (edit?'':' · values as of now; saving again later updates them')+'</p>'+
+    statPills(stats)+(edit&&r.metrics?.manual?'<p class="small muted rd-s15">Entered manually'+(r.metrics.note?' · '+esc(r.metrics.note):'')+'</p>':
+    '<p class="small muted rd-s15">Station 15: '+esc(s15.good)+' Good · '+esc(s15.ng)+' NG of '+esc(s15.inspected)+' inspected'+
+    (edit?'':' · values as of now; saving again later updates them')+'</p>')+
     '<div class="rd-field"><span class="run-label-name">Run type</span><div class="seg-group run-seg" role="group" aria-label="Run type">'+typeSeg+'</div></div>'+
     '<div class="rd-field"><span class="run-label-name">Group</span><div class="seg-group run-seg" role="group" aria-label="Group">'+teamSeg+'</div></div>'+
     (ready?'':'<p class="rd-need">Choose the run type and group.</p>')+
@@ -127,7 +173,33 @@ function runDialogHTML(){
     (dlg.mode==='reset'?'<button type="button" class="outline-danger" data-action="dlgResetOnly"'+(dlg.busy?' disabled':'')+'>Reset without saving</button>':'')+
     '<button type="button" class="primary" data-action="dlgSave"'+(!ready||dlg.busy||(!edit&&!online)?' disabled':'')+'>'+(dlg.busy?'Saving…':go)+'</button></div></div>';
 }
+function segsHTML(){
+  return '<div class="rd-field"><span class="run-label-name">Run type</span><div class="seg-group run-seg" role="group" aria-label="Run type">'+
+      RUN_TYPES.map(([k,,short])=>'<button type="button" class="seg-btn'+(dlg.type===k?' on':'')+'" data-action="dlgType" data-arg="'+k+'" aria-pressed="'+(dlg.type===k)+'">'+short+'</button>').join('')+'</div></div>'+
+    '<div class="rd-field"><span class="run-label-name">Group</span><div class="seg-group run-seg" role="group" aria-label="Group">'+
+      TEAMS.map(([k,name,day])=>'<button type="button" class="seg-btn'+(dlg.team===k?' on':'')+'" data-action="dlgTeam" data-arg="'+k+'" aria-pressed="'+(dlg.team===k)+'">'+teamLogo(k)+name+'<small>'+day+'</small></button>').join('')+'</div></div>';
+}
+function addDialogHTML(){
+  return '<div class="run-sheet add-sheet"><h2 id="run-dialog-title">Add a run manually</h2>'+
+    '<p class="rd-when">For a run that was not saved or was deleted. Chicago time.</p>'+addFormHTML()+segsHTML()+
+    (dlg.tried&&(!dlg.type||!dlg.team)?'<p class="rd-need">Choose the run type and group.</p>':'')+
+    (dlg.error?'<p class="rd-error" role="alert">'+esc(dlg.error)+'</p>':'')+
+    '<div class="rd-actions"><button type="button" data-action="dlgCancel"'+(dlg.busy?' disabled':'')+'>Cancel</button>'+
+    '<button type="button" class="primary" data-action="dlgSave"'+(dlg.busy||!online?' disabled':'')+'>'+(dlg.busy?'Adding…':'Add to History')+'</button></div></div>';
+}
+async function dlgAdd(){
+  const st=addFormState();dlg.tried=true;
+  if(!st.ok){paintRunDialog();return;}
+  const f=dlg.form,start=chicagoMs(f.date,f.time);
+  dlg.busy=true;dlg.error='';paintRunDialog();
+  try{
+    const data=await rpc('kanban_run_history',{p_room:room,p_key:key,p_action:'add',p_data:{type:dlg.type,team:dlg.team,start,minutes:st.min,
+      A:st.A/100,P:st.P/100,Q:st.Q/100,oee:(st.O??Math.round(st.A*st.P*st.Q/1e4*10)/10)/100,note:f.note.trim()}});
+    runs.list=data.runs||[];dlg.busy=false;runDialogEl().close();render();
+  }catch(e){dlg.error=e.message;dlg.busy=false;paintRunDialog();}
+}
 async function dlgSave(){
+  if(dlg.mode==='add'){if(!dlg.busy)dlgAdd();return;}
   if(dlg.busy||!dlg.type||!dlg.team||!dlg.mode)return;
   const mode=dlg.mode,d=runDialogEl();
   dlg.busy=true;dlg.error='';paintRunDialog();
@@ -200,20 +272,21 @@ function runRow(r){
   return '<tr class="run-row'+(r.team==='industry'?' industry':'')+'"><td><b>'+esc(runDateFmt.format(+r.start))+'</b><small>'+esc(runTimeFmt.format(+r.start))+' – '+esc(runTimeFmt.format(+r.end))+' · '+esc(r.runMinutes)+' min</small></td>'+
     '<td><span class="team-tag t-'+esc(r.team)+'">'+esc(teamName(r.team))+'</span></td><td><span class="type-tag y-'+esc(r.type)+'">'+esc(typeName(r.type))+'</span></td>'+
     '<td class="num oee-cell tone-'+toneOf(m.oee)+'"><b>'+pct(m.oee)+'</b></td><td class="num">'+pct(m.A)+'</td><td class="num">'+pct(m.P)+'</td><td class="num">'+pct(m.Q)+'</td>'+
+    (m.manual?'<td><span class="manual-tag" title="Added by hand">Entered manually</span>'+(m.note?'<small class="manual-note">'+esc(m.note)+'</small>':'')+'</td>':
     '<td><button type="button" class="tags-btn'+(open?' on':'')+'" data-action="runTags" data-arg="'+esc(r.id)+'" aria-expanded="'+open+'">'+esc(m.good??0)+' Good · '+esc(m.ng??0)+' NG<span class="tags-caret" aria-hidden="true"></span></button>'+
-    (byModel?'<small>'+esc(byModel)+' Good</small>':'')+'</td>'+
+    (byModel?'<small>'+esc(byModel)+' Good</small>':'')+'</td>')+
     '<td class="run-actions"><button type="button" class="mini" data-action="runEdit" data-arg="'+esc(r.id)+'">Edit</button><button type="button" class="mini danger-text" data-action="runDelete" data-arg="'+esc(r.id)+'">Delete</button></td></tr>'+
-    (open?'<tr class="tags-row"><td colspan="9">'+tagList(q)+'<p class="small muted">Built '+esc(m.produced??'—')+' of '+esc(m.totalOrders??'—')+' planned'+(m.producedFrom==='station15'?' (counted at Station 15, mass production)':' (Station 11)')+
+    (open&&!m.manual?'<tr class="tags-row"><td colspan="9">'+tagList(q)+'<p class="small muted">Built '+esc(m.produced??'—')+' of '+esc(m.totalOrders??'—')+' planned'+(m.producedFrom==='station15'?' (counted at Station 15, mass production)':' (Station 11)')+
       ' · up '+mmss(m.upMs||0)+' of '+mmss(m.plannedMs||0)+' planned · paused '+mmss(m.pauseMs||0)+' · ransomware '+mmss(m.ransomMs||0)+' · conveyor fault '+mmss(m.faultMs||0)+'</p></td></tr>':'');
 }
 function csvCell(v){v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function runsCsv(){
-  const head=['date','start','end','semester','group','run_type','run_minutes','oee','availability','performance','quality','built','planned_orders','inspected','good','ng','good_A','ng_A','good_T','ng_T','up_min','planned_min','paused_min','ransomware_min','fault_min','station15_tags'];
+  const head=['date','start','end','semester','group','run_type','run_minutes','oee','availability','performance','quality','built','planned_orders','inspected','good','ng','good_A','ng_A','good_T','ng_T','up_min','planned_min','paused_min','ransomware_min','fault_min','station15_tags','source','note'];
   const iso=ms=>new Date(+ms).toISOString();
   const rows=(runs.list||[]).map(r=>{const m=r.metrics||{},q=r.quality||[],c=(md,ok)=>q.filter(x=>x.model===md&&x.ok===ok).length,min=v=>v==null?'':(v/60000).toFixed(2);
     return [runDateFmt.format(+r.start),iso(r.start),iso(r.end),termOf(r.start),teamName(r.team),typeLong(r.type),r.runMinutes,m.oee,m.A,m.P,m.Q,m.produced,m.totalOrders,m.inspected,m.good,m.ng,
       c('A',true),c('A',false),c('T',true),c('T',false),min(m.upMs),min(m.plannedMs),min(m.pauseMs),min(m.ransomMs),min(m.faultMs),
-      q.map(x=>'#'+x.n+' '+x.model+(x.spare?' special':'')+' '+(x.ok?'Good':'NG')).join('; ')];});
+      q.map(x=>'#'+x.n+' '+x.model+(x.spare?' special':'')+' '+(x.ok?'Good':'NG')).join('; '),m.manual?'manual':'saved',m.note||''];});
   return [head,...rows].map(r=>r.map(csvCell).join(',')).join('\r\n');
 }
 function runsDownload(){
@@ -225,8 +298,9 @@ function runsDownload(){
 function savedRuns(){
   if(role!=='instructor')return '';
   if(runs.list===null&&!runs.loading&&!runs.error)setTimeout(loadRuns,0);
-  const head='<div class="hist-head"><div><h2>Saved production runs</h2><p class="small muted">Kept until you delete them · Chicago time</p></div>'+
-    (runs.list?.length?'<button type="button" class="hist-sort" data-action="runsDownload">Download CSV</button>':'')+'</div>';
+  const head='<div class="hist-head"><div><h2>Saved production runs</h2><p class="small muted">Kept until you delete them · Chicago time</p></div><div class="hist-tools">'+
+    (runs.list?.length?'<button type="button" class="hist-sort" data-action="runsDownload">Download CSV</button>':'')+
+    '<button type="button" class="add-run" data-action="runAdd" aria-label="Add a run manually" title="Add a run manually"><span aria-hidden="true"></span></button></div></div>';
   if(runs.error)return '<div class="panel runs-panel">'+head+'<p class="rd-error">Saved runs could not be loaded: '+esc(runs.error)+'</p><button type="button" data-action="runsRetry">Try again</button></div>';
   if(runs.list===null)return '<div class="panel runs-panel">'+head+'<p class="muted">Loading saved runs…</p></div>';
   const list=runs.list;
@@ -249,6 +323,7 @@ Object.assign(ACTIONS,{
   dlgTeam:k=>{if(!dlg.busy&&TEAMS.some(x=>x[0]===k)){dlg.team=k;paintRunDialog();}},
   dlgCancel:()=>{if(!dlg.busy)runDialogEl().close();},
   dlgSave,dlgResetOnly,
+  runAdd:()=>{if(role==='instructor')openRunDialog('add');},
   runEdit:id=>{const r=runs.list?.find(x=>x.id===id);if(r)openRunDialog('edit',r);},
   runDelete,
   runTags:id=>{if(runs.open.has(id))runs.open.delete(id);else runs.open.add(id);render();},

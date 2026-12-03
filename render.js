@@ -247,7 +247,7 @@ function eventHistory(){
     '</tbody></table></div></div>';
 }
 function announce(text){const live=document.getElementById('sr-live');if(live&&live.textContent!==text)live.textContent=text;}
-let renderedContent='',renderedTabs='',renderedScheduleState='';
+let renderedContent='',renderedTabs='',renderedScheduleState='',refit=false;
 function render(){
   if(!state)return;
   const isStation=['Station 11','Station 6','Station 1','Spare Tire'].includes(tab);
@@ -288,12 +288,28 @@ function render(){
     const focusKey=app.contains(active)?(active.id?'#'+CSS.escape(active.id):active.dataset.action?'[data-action="'+active.dataset.action+'"]':null):null;
     app.innerHTML=h;renderedContent=h;
     if(tab==='OEE')patchOee();
+    refit=true;
     if(focusKey){const again=app.querySelector(focusKey);if(again&&!again.disabled)again.focus({preventScroll:true});}
     if(isStation)announce(isPaused()?'Production paused by the instructor.':hasFault()?'Conveyor fault. Production stopped.':state.attack?'Production locked by the simulated ransomware incident.':
       (app.querySelector('.build-details')?.innerText||app.querySelector('.empty-work h3, .batch-wait-label')?.innerText||'').replace(/\s+/g,' ').trim());
   }
   renderedScheduleState=scheduleState;
   updateNextButton();updateActionButtons();updateTaktTimer();
+  if(refit){refit=false;fitStation();}
+}
+// Short laptop/desktop windows: when the left column (model, counter, timer) does not fit next to
+// the picture, compact it in steps (fit-1..3) instead of letting it run into the Next row. Each
+// step only touches the left column, never the footer, so the Next button stays where it is.
+// iPad 11-inch layouts fit without any step and are unchanged.
+function fitStation(){
+  const b=document.body,steps=['fit-1','fit-2','fit-3'];
+  b.classList.remove(...steps);
+  if(!b.classList.contains('station-screen'))return;
+  const work=document.querySelector('.station-work'),det=document.querySelector('.build-details');
+  if(!work||!det)return;
+  const over=()=>det.getBoundingClientRect().height>work.getBoundingClientRect().height+1;
+  for(const c of steps){if(!over())break;b.classList.add(c);}
 }
 function setTab(t){if(!TABS.includes(t)||(role!=='instructor'&&t!==allowedTab))return;tab=t;updateHash();render()}
-window.addEventListener('resize',()=>{const b=document.getElementById('takt-timer');if(b)placeTaktLabels(b);});
+document.fonts?.ready.then(()=>fitStation());
+window.addEventListener('resize',()=>{fitStation();const b=document.getElementById('takt-timer');if(b)placeTaktLabels(b);});

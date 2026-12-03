@@ -427,4 +427,21 @@ non-station tabs; station links never show it and the server refuses it from the
 - The server records each skip in `state.skips` [{at, ms}] (cleared by Reset; never sent to
   stations); `run_metrics` adds it to the elapsed time and reports `skippedMs`.
 - Database: `db/skip-oee.sql`; fixture test `tests/skip-oee.sql`.
+- A fast-forward made while a stop is open (conveyor fault; ransomware and pause block skipping)
+  counts as that stop's time, so Availability goes down for the skipped minutes, matching the chart
+  (`db/manual-runs.sql`, also for skips already recorded).
+
+## Manual saved runs and station messages (2026-12-03)
+
+- History → Saved production runs has a **+** button (top right) to add a run by hand: date and start
+  time (Chicago), length, run type, group, Availability / Performance / Quality and OEE (fills in as
+  A × P × Q unless typed), plus an optional note. Manual runs show "Entered manually", count in the
+  OEE-by-group comparison, can be edited/deleted, and export with `source=manual` in the CSV.
+  Server: `run_history_action` 'add' (instructor key only), stored with `metrics.manual = true`
+  (`db/manual-runs.sql`, test `tests/manual-runs.sql`).
+- Station messages such as "Supermarket 2 is out of Model A" float over the right side of the
+  station header instead of pushing the screen down.
+- Short laptop/desktop windows: when the left station column does not fit next to the picture it
+  compacts in up to three steps (`fitStation()` in render.js); the Next row is never touched.
+  iPad 11-inch layouts need no step and are unchanged.
 

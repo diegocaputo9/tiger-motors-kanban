@@ -30,7 +30,11 @@ function oeeStats(now=serverNow(),type=state?.label?.type){
   if(state.start===null)return {idle:true,plan,takt,stops:[],now,elapsed:0,planned:0,up:0,downMs:0,ransomMs:0,faultMs:0,pauseMs:0,
     produced:0,expected:0,inspected:0,good:0,ng:0,A:null,P:null,Q:null,oee:null,quality:[]};
   const stops=oeeStops(now);
-  const sum=k=>stops.filter(x=>x.kind===k).reduce((n,x)=>n+Math.max(0,x.to-x.from),0);
+  // A fast-forward made while a stop was open (e.g. during a conveyor fault) is that stop's time:
+  // the line was down for the skipped minutes too, so it counts against Availability.
+  const skipKind=x=>stops.find(p=>p.from<=+x.at&&(+x.at<=p.to||p.open))?.kind;
+  const sum=k=>stops.filter(x=>x.kind===k).reduce((n,x)=>n+Math.max(0,x.to-x.from),0)+
+    (state.skips||[]).filter(x=>skipKind(x)===k).reduce((n,x)=>n+Math.max(0,+x.ms),0);
   const pauseMs=sum('pause'),ransomMs=sum('ransom'),faultMs=sum('fault'),downMs=ransomMs+faultMs,elapsed=Math.max(0,now-state.start+skippedBefore(Infinity));
   const planned=Math.max(0,elapsed-pauseMs),up=Math.max(0,planned-downMs);
   const q=state.quality||[],good=q.filter(x=>x.ok).length,mass=isMassRun(type);
