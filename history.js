@@ -13,6 +13,24 @@ const CLASS_TEAMS=TEAMS.filter(t=>t[0]!=='industry');
 const typeName=k=>RUN_TYPES.find(x=>x[0]===k)?.[2]||'Not set';
 const typeLong=k=>RUN_TYPES.find(x=>x[0]===k)?.[1]||'Not set';
 const teamName=k=>TEAMS.find(x=>x[0]===k)?.[1]||'Not set';
+// Group logos (assets/teams, background removed, cropped to the mark). Heights in styles.css
+// are matched by area so the tall tiger and the wide wordmark/eagle read as the same size.
+const TEAM_LOGOS=new Set(['tigers','jungle','eagles']);
+const teamLogo=(k,cls='')=>TEAM_LOGOS.has(k)?'<img class="team-logo tl-'+k+(cls?' '+cls:'')+'" src="assets/teams/'+k+'.png" alt="" draggable="false">':'';
+// The selected group's logo: a badge in the header on Live OEE and the station screens, and a
+// faint watermark behind Live OEE. Stations get only the group (state.team), never the run type.
+let paintedMark='';
+function paintTeamMark(isStation){
+  const k=role==='instructor'?state.label?.team:state.team,show=TEAM_LOGOS.has(k)&&(isStation||tab==='OEE');
+  const key=show?k+(isStation?'|s':'|o'):'';
+  if(key===paintedMark)return;
+  paintedMark=key;
+  const badge=document.getElementById('team-badge');
+  badge.innerHTML=show?teamLogo(k)+(isStation?'':'<span>'+esc(teamName(k))+'</span>'):'';
+  badge.hidden=!show;
+  if(show)badge.setAttribute('aria-label','Group: '+teamName(k));else badge.removeAttribute('aria-label');
+  if(show&&!isStation)document.body.dataset.team=k;else delete document.body.dataset.team;
+}
 const SAVE_AT=.8;
 const runDateFmt=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',weekday:'short',month:'short',day:'numeric',year:'numeric'});
 const runTimeFmt=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',hour:'numeric',minute:'2-digit'});
@@ -37,7 +55,7 @@ function runLabel(){
   return '<div class="run-label"><div class="run-label-row"><span class="run-label-name">Run type</span><div class="seg-group run-seg" role="group" aria-label="Run type">'+
     RUN_TYPES.map(([k,,short])=>segButton('runType',k,short,l.type===k)).join('')+'</div></div>'+
     '<div class="run-label-row"><span class="run-label-name">Group</span><div class="seg-group run-seg" role="group" aria-label="Group">'+
-    TEAMS.map(([k,name,day])=>segButton('runTeam',k,name+'<small>'+day+'</small>',l.team===k)).join('')+'</div></div>'+
+    TEAMS.map(([k,name,day])=>segButton('runTeam',k,teamLogo(k)+name+'<small>'+day+'</small>',l.team===k)).join('')+'</div></div>'+
     '<p class="small muted run-label-hint'+(!l.type||!l.team?' needs':'')+'">'+hint+(l.team==='industry'?' Industry runs are kept in History but left out of the class comparison.':'')+'</p></div>';
 }
 function savedStillListed(){return !!state.saved&&(!runs.list||runs.list.some(r=>r.id===state.saved.id));}
@@ -95,7 +113,7 @@ function runDialogHTML(){
   const end=edit?r.end:serverNow(),ready=!!dlg.type&&!!dlg.team;
   const title=edit?'Edit saved run':dlg.mode==='reset'?'Save this run before resetting?':'Save this run to History';
   const typeSeg=RUN_TYPES.map(([k,,short])=>'<button type="button" class="seg-btn'+(dlg.type===k?' on':'')+'" data-action="dlgType" data-arg="'+k+'" aria-pressed="'+(dlg.type===k)+'">'+short+'</button>').join('');
-  const teamSeg=TEAMS.map(([k,name,day])=>'<button type="button" class="seg-btn'+(dlg.team===k?' on':'')+'" data-action="dlgTeam" data-arg="'+k+'" aria-pressed="'+(dlg.team===k)+'">'+name+'<small>'+day+'</small></button>').join('');
+  const teamSeg=TEAMS.map(([k,name,day])=>'<button type="button" class="seg-btn'+(dlg.team===k?' on':'')+'" data-action="dlgTeam" data-arg="'+k+'" aria-pressed="'+(dlg.team===k)+'">'+teamLogo(k)+name+'<small>'+day+'</small></button>').join('');
   const go=edit?'Save changes':dlg.mode==='reset'?'Save &amp; reset':'Save to History';
   return '<div class="run-sheet"><h2 id="run-dialog-title">'+title+'</h2>'+
     '<p class="rd-when">'+esc(runDateFmt.format(+when))+' · '+esc(runTimeFmt.format(+when))+' – '+esc(runTimeFmt.format(+end))+(edit?' · '+esc(r.runMinutes)+' min run':'')+'</p>'+

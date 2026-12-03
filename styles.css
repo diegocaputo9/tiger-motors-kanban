@@ -823,3 +823,45 @@ button.tags-btn.on{background:var(--navy);color:#fff}
 .run-actions{white-space:nowrap;text-align:right!important}
 button.mini{padding:6px 10px;font-size:13px;margin-left:6px}
 button.mini.danger-text{background:transparent;color:var(--danger)}
+
+/* Gauge subtitles (2026-12-03): long text wraps to a second line instead of being cut off.
+   Two lines are always reserved, so the cards keep the same height while numbers tick. */
+.g-sub{white-space:normal;overflow:hidden;text-overflow:clip;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  line-clamp:2;min-height:calc(2em*1.4);text-wrap:balance}
+
+/* Group logos (2026-12-03). Heights are matched by area: the tiger is tall, the Jungle
+   wordmark and the eagle are wide, so they get a lower height to read as the same size. */
+.team-logo{display:block;flex:none;width:auto;height:var(--tl-h,20px);object-fit:contain;pointer-events:none;user-select:none;-webkit-user-select:none}
+.team-logo.tl-tigers{--tl-h:26px}
+.team-logo.tl-jungle,.team-logo.tl-eagles{--tl-h:18px}
+/* Group buttons keep their size; the logo sits left of the name. */
+.run-seg .seg-btn .team-logo{margin-right:1px}
+.run-seg .seg-btn:not(.on) .team-logo{opacity:.82}
+
+/* Header badge: a small frosted plate so the navy parts of each logo stay visible on the
+   navy header. Absolutely placed on stations so the station layout does not move. */
+header{position:relative}
+body:not(.station-screen) header>div{margin-left:auto}
+#team-badge{display:inline-flex;align-items:center;gap:8px;align-self:center;padding:4px 10px;border-radius:10px;
+  background:rgba(255,255,255,.93);color:var(--ink);font-size:13px;font-weight:700;letter-spacing:.01em;
+  box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px rgba(255,255,255,.6),0 2px 10px rgba(0,0,0,.18)}
+#team-badge[hidden]{display:none}
+#team-badge .team-logo.tl-tigers{--tl-h:28px}
+#team-badge .team-logo.tl-jungle,#team-badge .team-logo.tl-eagles{--tl-h:19px}
+.station-screen #team-badge{position:absolute;top:50%;right:max(16px,env(safe-area-inset-right,0px));transform:translateY(-50%);padding:3px 9px;border-radius:9px}
+.station-screen #team-badge .team-logo.tl-tigers{--tl-h:34px}
+.station-screen #team-badge .team-logo.tl-jungle,.station-screen #team-badge .team-logo.tl-eagles{--tl-h:24px}
+@media(max-height:900px) and (orientation:portrait),(max-width:900px){
+  .station-screen #team-badge .team-logo.tl-tigers{--tl-h:28px}
+  .station-screen #team-badge .team-logo.tl-jungle,.station-screen #team-badge .team-logo.tl-eagles{--tl-h:19px}
+}
+
+/* Live OEE watermark: one large, very faint group logo laid over the screen like a paper
+   watermark (multiply blend, so it tints instead of covering; clicks pass through). No tiling,
+   so it never competes with the numbers. Only when a group is picked and Live OEE is open. */
+body[data-team]::after{content:"";position:fixed;inset:0;z-index:40;pointer-events:none;opacity:.04;mix-blend-mode:multiply;
+  background:center 60%/min(58vw,640px) auto no-repeat}
+body[data-team="tigers"]::after{background-image:url("assets/teams/tigers.png");background-size:auto min(56vh,500px)}
+body[data-team="jungle"]::after{background-image:url("assets/teams/jungle.png")}
+body[data-team="eagles"]::after{background-image:url("assets/teams/eagles.png")}
+@media print{body[data-team]::after{display:none}}

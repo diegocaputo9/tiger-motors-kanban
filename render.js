@@ -255,6 +255,7 @@ function render(){
   const h1=document.querySelector('header h1'),title=STATION_TITLES[tab];
   const headHTML=isStation?'<span class="station-tag">'+title[0]+'</span><span class="station-sub">'+title[1]+'</span>':'Tiger Motors | Digital Heijunka &amp; Kanban';
   if(h1.innerHTML!==headHTML)h1.innerHTML=headHTML;
+  paintTeamMark(isStation);
   document.getElementById('share').hidden=role!=='instructor'||isStation;
   const nav=document.getElementById('tabs');
   nav.hidden=role!=='instructor';

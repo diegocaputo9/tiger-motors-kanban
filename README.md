@@ -405,3 +405,16 @@ non-station tabs; station links never show it and the server refuses it from the
   A 40-minute run is roughly 10–40 kB including its event log, so years of runs stay well under 5 MB.
 - Database: `db/run-history.sql`; fixture test `tests/run-history.sql`.
 
+## Group logos (2026-12-03)
+
+- `assets/teams/{tigers,jungle,eagles}.png`: background removed, cropped to the mark (Jungle is the
+  "The Jungle" wordmark only). CSS heights are matched by area so the three read as the same size.
+- Dashboard (and the save dialog): each group button shows its logo left of the name; button size unchanged.
+- Live OEE: the selected group's logo in a small frosted badge at the top right of the header, plus
+  one large, very faint watermark over the screen (multiply blend, clicks pass through, not tiled).
+- Stations: only the badge, absolutely placed in the header corner, so the no-scroll iPad layouts
+  do not move. Stations receive just the group (`team`), never the run type
+  (`db/station-team-logo.sql`, fixture test `tests/station-team-logo.sql`). Industry has no logo.
+- Live OEE gauge subtitles wrap to a second line instead of being cut off; two lines are reserved so
+  the cards keep a fixed height.
+
