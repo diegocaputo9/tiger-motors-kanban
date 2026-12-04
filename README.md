@@ -373,8 +373,8 @@ test `tests/specials-optional.sql`.
 
 Station 11, Station 6, Station 1 and Spare Tire show a timer on the job card: the cycle time
 counts down (green, 60 s; Spare Tire 225 s), then the allowance to takt (amber; Spare Tire
-takt 265 s), then it turns red and counts up past takt. Station 11 says "STOP THE LINE"; the
-cells and Spare Tire say "call team leader (andon)". The server stamps when each station's
+takt 265 s), then it turns red and counts up past takt. Every station, Station 11 included,
+says "Over takt · call team leader (andon)". The server stamps when each station's
 current job started (`state.cycle`, production-clock ms, `db/cycle-timer.sql`): every station
 starts with the run, a completion restarts that station, and work reaching an idle station
 starts it then (batch releases count from the release time). Pauses and drills freeze it.

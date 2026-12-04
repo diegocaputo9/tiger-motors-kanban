@@ -94,7 +94,7 @@ function taktTimes(kind){
   return {cycle:60,takt:Math.max(60,Math.round(taktMsOf(currentPlan())/1000))};
 }
 const TAKT_WORDS={
-  line:['On pace','Allowance · finish this car','STOP THE LINE · pull the andon'],
+  line:['On pace','Allowance · finish this car','Over takt · call team leader (andon)'],
   cell:['On pace','Allowance · finish this kit','Over takt · call team leader (andon)'],
   spare:['On pace','Allowance · finish this spare','Over takt · call team leader (andon)']};
 function taktTimer(kind,station){
