@@ -1,7 +1,8 @@
 'use strict';
 // Live OEE (instructor only).
 //  Availability = up time ÷ planned time. Instructor pauses are planned and excluded;
-//                 ransomware drills are unplanned downtime.
+//                 a ransomware drill is unplanned downtime until the physical kanban is running;
+//                 after that the line is up again, on paper.
 //  Performance  = vehicles completed at Station 11 ÷ vehicles that should have been
 //                 completed at takt time during the up time.
 //  Quality      = Good ÷ inspected, from the Station 15 log the instructor keeps here.
@@ -9,9 +10,13 @@
 const pct=v=>v==null?'—':Math.round(v*100)+'%';
 function taktMsOf(plan){return plan.taktSeconds?plan.taktSeconds*1000:plan.runMinutes*60000/plan.totalOrders;}
 function oeeStops(now){
-  const list=(state.stops||[]).map(x=>({kind:['pause','fault'].includes(x.kind)?x.kind:'ransom',from:+x.from,to:+x.to}));
+  const list=(state.stops||[]).map(x=>({kind:['pause','fault','manual'].includes(x.kind)?x.kind:'ransom',from:+x.from,to:+x.to}));
   if(state.fault!=null)list.push({kind:'fault',from:+state.fault,to:state.attack?+state.attackStart:now,open:true});
-  if(state.attack&&state.attackStart)list.push({kind:isPaused()?'pause':'ransom',from:+state.attackStart,to:now,open:true});
+  if(state.attack&&state.attackStart){
+    const manual=!isPaused()&&state.manualAt!=null;
+    list.push({kind:isPaused()?'pause':'ransom',from:+state.attackStart,to:manual?+state.manualAt:now,open:!manual});
+    if(manual)list.push({kind:'manual',from:+state.manualAt,to:now,open:true});
+  }
   return list;
 }
 // In a mass production run the students do not use the Kanban screens: Performance counts the
@@ -35,12 +40,12 @@ function oeeStats(now=serverNow(),type=state?.label?.type){
   const skipKind=x=>stops.find(p=>p.from<=+x.at&&(+x.at<=p.to||p.open))?.kind;
   const sum=k=>stops.filter(x=>x.kind===k).reduce((n,x)=>n+Math.max(0,x.to-x.from),0)+
     (state.skips||[]).filter(x=>skipKind(x)===k).reduce((n,x)=>n+Math.max(0,+x.ms),0);
-  const pauseMs=sum('pause'),ransomMs=sum('ransom'),faultMs=sum('fault'),downMs=ransomMs+faultMs,elapsed=Math.max(0,now-state.start+skippedBefore(Infinity));
+  const manualMs=sum('manual'),pauseMs=sum('pause'),ransomMs=sum('ransom'),faultMs=sum('fault'),downMs=ransomMs+faultMs,elapsed=Math.max(0,now-state.start+skippedBefore(Infinity));
   const planned=Math.max(0,elapsed-pauseMs),up=Math.max(0,planned-downMs);
   const q=state.quality||[],good=q.filter(x=>x.ok).length,mass=isMassRun(type);
   const produced=mass?q.length:state.completed||0,expected=Math.min(plan.totalOrders,up/takt);
   const A=planned>0?up/planned:1,P=expected>=1?Math.min(1,produced/expected):null,Q=q.length?good/q.length:null;
-  return {plan,takt,stops,now,elapsed,planned,up,downMs,ransomMs,faultMs,pauseMs,produced,expected,inspected:q.length,good,ng:q.length-good,A,P,Q,oee:A*(P??1)*(Q??1),quality:q,mass};
+  return {plan,takt,stops,now,elapsed,planned,up,downMs,manualMs,ransomMs,faultMs,pauseMs,produced,expected,inspected:q.length,good,ng:q.length-good,A,P,Q,oee:A*(P??1)*(Q??1),quality:q,mass};
 }
 function oeePercent(){return pct(oeeStats()?.oee);}
 const toneOf=v=>v==null?'none':v>=.85?'good':v>=.6?'fair':'poor';
@@ -96,7 +101,7 @@ function oeeLive(){
   if(!s)return '';
   const idle=!!s.idle;
   const banner=idle?'':isPaused()?'<div class="incident paused-banner" role="status"><b>Production paused.</b> Planned stop — not counted against availability.</div>':
-    state.attack?'<div class="incident" role="status"><b>Ransomware drill active.</b> This time is counted as downtime.</div>':
+    state.attack?drillBanner():
     hasFault()?'<div class="incident fault-banner" role="status"><b>Conveyor fault — line down '+mmss(s.now-state.fault)+'.</b> The run clock keeps going; stations are stopped. This counts as downtime.</div>':'';
   // The slot keeps its height during a ransomware drill so the card never resizes.
   const faultBtn=idle?btn('Conveyor fault','fault()','fault-button',true):state.attack?'<span class="fault-slot" aria-hidden="true"></span>':hasFault()?
@@ -109,10 +114,10 @@ function oeeLive(){
     gauge('Availability',s.A,idle?'Up time vs planned time':'Up '+mmss(s.up)+' of '+mmss(s.planned)+' planned',false,faultBtn)+
     gauge('Performance',s.P,idle?'Built vs target at takt '+Math.round(s.takt/1000)+' s':s.P==null?'Starts after the first takt ('+Math.round(s.takt/1000)+' s)':s.produced+(s.mass?' checked':' built')+' vs '+s.expected.toFixed(1)+' at takt')+
     gauge('Quality',s.Q,s.inspected?s.good+' Good of '+s.inspected+' inspected':'No Station 15 checks yet')+'</div></section>'+
-    '<section class="panel"><div class="chart-head"><h3>Production vs target</h3><ul class="chart-legend"><li class="lg-actual">'+(s.mass?'Checked at Station 15 (mass production)':'Completed at Station 11')+'</li><li class="lg-target">Target at takt '+Math.round(s.takt/1000)+' s</li><li class="lg-ransom">Ransomware</li><li class="lg-fault">Conveyor fault</li><li class="lg-pause">Paused</li></ul></div>'+
+    '<section class="panel"><div class="chart-head"><h3>Production vs target</h3><ul class="chart-legend"><li class="lg-actual">'+(s.mass?'Checked at Station 15 (mass production)':'Completed at Station 11')+'</li><li class="lg-target">Target at takt '+Math.round(s.takt/1000)+' s</li><li class="lg-ransom">Ransomware</li><li class="lg-manual">Physical kanban</li><li class="lg-fault">Conveyor fault</li><li class="lg-pause">Paused</li></ul></div>'+
     paceChart(s)+(idle?'<p class="pace-note">Target: <b>'+s.plan.totalOrders+'</b> vehicles in '+s.plan.runMinutes+' min · one every '+Math.round(s.takt/1000)+' s</p>':'<p class="pace-note"><b>'+s.produced+'</b> '+(s.mass?'checked':'built')+' · should be <b>'+Math.floor(s.expected)+'</b> by now · '+
     (s.produced-Math.floor(s.expected)>=0?'<span class="ahead">on pace</span>':'<span class="behind">'+(Math.floor(s.expected)-s.produced)+' behind</span>')+'</p>')+
-    '<h3>Uptime</h3>'+uptimeBar(s)+'<p class="uptime-legend"><span class="lg-up">Up '+mmss(s.up)+'</span><span class="lg-ransom">Ransomware '+mmss(s.ransomMs)+'</span><span class="lg-fault">Conveyor fault '+mmss(s.faultMs)+'</span><span class="lg-pause">Paused '+mmss(s.pauseMs)+'</span></p></section>'+
+    '<h3>Uptime</h3>'+uptimeBar(s)+'<p class="uptime-legend"><span class="lg-up">Up '+mmss(s.up)+'</span><span class="lg-ransom">Ransomware '+mmss(s.ransomMs)+'</span>'+(s.manualMs?'<span class="lg-manual">Physical kanban '+mmss(s.manualMs)+' (up)</span>':'')+'<span class="lg-fault">Conveyor fault '+mmss(s.faultMs)+'</span><span class="lg-pause">Paused '+mmss(s.pauseMs)+'</span></p></section>'+
     '<section class="panel"><h3>Quality at Station 15</h3>'+qualityBars(s)+'<p class="small muted">'+s.inspected+' inspected · '+specials+' special orders · first-pass yield '+pct(s.Q)+'</p></section>';
 }
 function qcPanel(){

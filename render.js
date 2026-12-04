@@ -28,12 +28,16 @@ function dashboard(){
   const controls='<section class="panel run-panel"><div class="run-head"><h2>Instructor dashboard</h2><ul class="run-facts" aria-label="Run plan">'+
     facts.map(([cls,f])=>'<li'+(cls?' class="'+cls+'"':'')+'>'+f+'</li>').join('')+'</ul></div>'+
     '<div class="toolbar" role="toolbar" aria-label="Run controls">'+
-    btn('Start run','start()','primary icon-play',running)+btn('Pause','pause()','pause-button icon-pause',!running||state.attack||hasFault())+
-    btn(ransomActive?'Restore production':'Resume','restore()','success icon-resume',!state.attack)+
+    btn('Start run','start()','primary icon-play',running)+
+    // During a ransomware drill the Pause / Resume slots become the physical kanban steps.
+    (ransomActive?btn(state.manualAt?'Physical kanban running':'Physical kanban is running','manualUp()','manual-button icon-cards'+(state.manualAt?' on':''),!!state.manualAt)+
+      btn('Restore to digital','restore()','success icon-resume'):
+      btn('Pause','pause()','pause-button icon-pause',!running||state.attack||hasFault())+btn('Resume','restore()','success icon-resume',!state.attack))+
     '<span class="toolbar-gap" aria-hidden="true"></span>'+
     btn('Ransomware drill','attack()','danger icon-lock',state.attack||!running||hasFault())+btn('Reset run','reset()','outline-danger icon-reset')+
     '</div>'+timerSwitch()+runLabel()+'<p class="toolbar-hint"><b>Pause</b> stops the run timer, batch releases and every station pad until you press <b>Resume</b>; paused time does not count toward the run. '+
-    'The <b>ransomware drill</b> is a controlled simulation; it stops production and counts as downtime in Live OEE.</p></section>';
+    'The <b>ransomware drill</b> locks every station while the run clock keeps going. It is downtime until the Cell Leader has the <b>physical kanban</b> running; '+
+    'then press <b>Physical kanban is running</b>. Press <b>Restore to digital</b> when the system is back and enter the cars built on paper.</p></section>';
   // A queue above three cards is highlighted so a bottleneck stands out during the run.
   const q11=queue11().length,q6=queueK(2).length,q1=queueK(1).length;
   const sparesOpen=state.spares.filter(x=>x.status==='open').length,sparesDone=state.spares.filter(x=>x.status==='done').length;
@@ -49,9 +53,17 @@ function dashboard(){
     esc(c.tCount??t)+' T / '+esc(c.aCount??a)+' A · pattern <b class="pattern-chip">'+esc(c.pattern||'—')+'</b></p>'+
     '<p class="small muted">Locked while production runs. Reset Run to change them; saved settings stay selected.</p></section>';
   return (isPaused()?'<div class="incident paused-banner" role="status"><b>Production paused.</b> The run timer, batch releases and all station pads are stopped. Press Resume to continue.</div>':
-    state.attack?'<div class="incident" role="status"><b>Ransomware drill active.</b> All station work and the production clock are stopped; this time counts as downtime. Use Restore production to resume.</div>':
+    state.attack?drillBanner():
     hasFault()?'<div class="incident fault-banner" role="status"><b>Conveyor fault.</b> Stations are stopped while the run clock keeps going; this counts as downtime. Clear it from the Availability card in Live OEE.</div>':'')+
     saveBanner()+(running?controls+metrics+summary+note:controls+settingsPanel()+note+metrics);
+}
+// Ransomware drill banner (dashboard and Live OEE): downtime until the physical kanban runs, then up time on paper.
+function drillBanner(){
+  if(state.manualAt)return '<div class="incident manual-banner" role="status"><b>Physical kanban running since '+formatMMSS(Math.max(0,state.manualAt-state.start))+
+    '</b> (down '+formatMMSS(Math.max(0,state.manualAt-state.attackStart))+'). The line is up again on paper cards; this counts as up time. '+
+    'When the system is back, press <b>Restore to digital</b> and enter the cars built.</div>';
+  return '<div class="incident" role="status"><b>Ransomware drill since '+formatMMSS(Math.max(0,state.attackStart-state.start))+'.</b> Stations are locked and the run clock keeps going; '+
+    'this is downtime until the Cell Leader has the physical kanban running. Then press <b>Physical kanban is running</b>.</div>';
 }
 const IMAGE_SIZE={
   '11':{A:[704,609],T:[746,531]},
@@ -94,9 +106,9 @@ function taktTimes(kind){
   return {cycle:60,takt:Math.max(60,Math.round(taktMsOf(currentPlan())/1000))};
 }
 const TAKT_WORDS={
-  line:['On pace','Allowance · finish this car','Over takt · call team leader (andon)'],
-  cell:['On pace','Allowance · finish this kit','Over takt · call team leader (andon)'],
-  spare:['On pace','Allowance · finish this spare','Over takt · call team leader (andon)']};
+  line:['On pace','Allowance · finish this car','Over takt · call Cell Leader (andon)'],
+  cell:['On pace','Allowance · finish this kit','Over takt · call Cell Leader (andon)'],
+  spare:['On pace','Allowance · finish this spare','Over takt · call Cell Leader (andon)']};
 function taktTimer(kind,station){
   const t=taktTimes(kind),max=t.takt*1.2,at=v=>(v/max*100).toFixed(2)+'%';
   return '<div class="takt-timer" id="takt-timer" data-kind="'+kind+'" data-station="'+station+'" data-cycle="'+t.cycle+'" data-takt="'+t.takt+'" role="timer" aria-live="off">'+
@@ -106,7 +118,8 @@ function taktTimer(kind,station){
     '<p class="tt-alert"></p></div>';
 }
 // Production-clock time (ms since start, excluding pauses and drills).
-function activeRunMs(){return state.start===null?0:(state.attack?state.attackStart:serverNow())-state.paused-state.start;}
+// Only a Pause freezes it: during a ransomware drill the run clock keeps going (the physical kanban takes over).
+function activeRunMs(){return state.start===null?0:(isPaused()?state.attackStart:serverNow())-state.paused-state.start;}
 // The server stamps when each station's current job started (state.cycle, production-clock ms),
 // so every screen shows the same count and switching tabs never restarts it.
 const cycleSeen={};
@@ -221,12 +234,12 @@ const EVENT_GROUPS=[
   ['release','Releases',t=>/^(BATCH_RELEASE|SKIP|STARTER_JOBS)$/.test(t)],
   ['withdraw','Withdrawals',t=>/^(ST11_|ST6_|ST1_|SPARE_)/.test(t)],
   ['st15','Station 15 checks',t=>/^ST15_/.test(t)],
-  ['down','Downtime',t=>/^(CYBER_ATTACK|RESTORE|CONVEYOR_)/.test(t)],
+  ['down','Downtime',t=>/^(CYBER_ATTACK|MANUAL_KANBAN|RESTORE|CONVEYOR_)/.test(t)],
   ['run','Run control',t=>/^(START|PAUSE|RESUME|CONFIG_SAVED|RESET|TIMER_|RUN_)/.test(t)]];
 const hist={group:'all',oldest:false};
 const EVENT_LABELS={BATCH_RELEASE:'Batch release',SKIP:'Skipped to release',STARTER_JOBS:'Starter jobs',ST11_WITHDRAW:'Station 11 withdrawal',
   ST6_WITHDRAW_AND_CELL2_REPLENISH:'Station 6 withdrawal',ST6_STARTER_COMPLETE:'Station 6 starter done',ST1_REPLENISH:'Station 1 replenish',
-  SPARE_READY:'Spare tire ready',ST15_CHECK:'Station 15 check',ST15_UNDO:'Station 15 undo',CYBER_ATTACK:'Ransomware drill',RESTORE:'Production restored',
+  SPARE_READY:'Spare tire ready',ST15_CHECK:'Station 15 check',ST15_UNDO:'Station 15 undo',CYBER_ATTACK:'Ransomware drill',MANUAL_KANBAN:'Physical kanban running',RESTORE:'Back to digital',
   CONVEYOR_FAULT:'Conveyor fault',CONVEYOR_RESTORED:'Conveyor back up',START:'Run started',PAUSE:'Paused',RESUME:'Resumed',CONFIG_SAVED:'Settings saved',TIMER_SHOWN:'Station timers on',TIMER_HIDDEN:'Station timers off',RUN_LABEL:'Run type / group',RUN_SAVED:'Saved to history'};
 const eventLabel=t=>EVENT_LABELS[t]||String(t||'');
 function eventHistory(){

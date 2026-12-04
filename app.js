@@ -144,13 +144,14 @@ function queueK(cell){return state.kanbans.filter(k=>k.cell===cell&&k.status==='
 function countdown(){
   if(!online)return 'Waiting for connection';
   if(state.start===null)return 'STOPPED — waiting for instructor to start';
-  if(state.attack)return 'Production clock paused';
+  if(isPaused())return 'Production clock paused';
+  if(state.attack)return state.manualAt?'Physical kanban running':'Ransomware drill · releases on paper';
   const plan=currentPlan();
   if(state.released>=plan.batchCount)return 'All batches released';
   return 'Next batch in '+formatMMSS(nextBatchMs());
 }
 function nextBatchMs(){
-  const plan=currentPlan(),now=state.attack?state.attackStart:serverNow();
+  const plan=currentPlan(),now=isPaused()?state.attackStart:serverNow();
   return Math.max(0,state.released*intervalMsOf(plan)-(now-state.start-state.paused));
 }
 function formatMMSS(ms){return String(Math.floor(ms/60000)).padStart(2,'0')+':'+String(Math.floor(ms%60000/1000)).padStart(2,'0');}
@@ -180,13 +181,13 @@ function updateClocks(){
   el('wall-clock').textContent=wallClockFormat.format(now);
   el('wall-clock').dateTime=new Date(now).toISOString();
   el('run-clock').textContent=!state?'00:00:00':!online?'Waiting for connection':state.start===null?'00:00:00':
-    formatElapsed(state.start,(state.attack?state.attackStart:now)-state.paused);
+    formatElapsed(state.start,(isPaused()?state.attackStart:now)-state.paused);
   // Past the target duration the run clock turns red; the run itself keeps going.
   const target=state?currentPlan().runMinutes*60000:0;
-  const elapsed=state&&state.start!==null?(state.attack?state.attackStart:now)-state.paused-state.start:0;
+  const elapsed=state&&state.start!==null?(isPaused()?state.attackStart:now)-state.paused-state.start:0;
   const over=!!state&&online&&state.start!==null&&elapsed>=target;
   el('run-clock').closest('.clock-chip').classList.toggle('overtime',over);
-  el('run-clock-label').textContent='Run time'+(state?(over?' · past '+currentPlan().runMinutes+' min target':' · '+currentPlan().runMinutes+' min target'):'')+(state?.attack?' · paused':'');
+  el('run-clock-label').textContent='Run time'+(state?(over?' · past '+currentPlan().runMinutes+' min target':' · '+currentPlan().runMinutes+' min target'):'')+(state&&isPaused()?' · paused':state?.attack?' · ransomware drill':'');
   el('batch-clock').textContent=state?countdown():'Waiting for production';
   // Live OEE redraws once a second (availability and the target line move with time).
   const sec=Math.floor(now/1000);
@@ -203,7 +204,7 @@ function updateClocks(){
   }
 }
 function btn(label,action,cls='',disabled=false){
-  const admin=/^(start|attack|restore|reset|pause|skipBatch|fault|faultClear|qcGood|qcNG|qcUndo|timerToggle|runSave)\(/.test(action);
+  const admin=/^(start|attack|manualUp|restore|reset|pause|skipBatch|fault|faultClear|qcGood|qcNG|qcUndo|timerToggle|runSave)\(/.test(action);
   if(admin&&role!=='instructor')return '';
   const mutation=admin||/^complete/.test(action);
   const blocked=disabled||(mutation&&(!online||busy));
@@ -286,8 +287,10 @@ async function start(){
   finally{starting=false;}
 }
 function reset(){if(needsSavePrompt())return openRunDialog('reset');if(confirm('Reset the shared run on ALL connected devices?\n\nThis clears completed work, inventory and history for the current run. Station links and saved settings stay the same.'))return command('reset');}
-function attack(){if(confirm('Trigger the ransomware simulation on ALL connected screens?\n\nStation work and the production clock pause until you press Restore Production.'))return command('attack');}
-function restore(){return command('restore');}
+function attack(){if(confirm('Trigger the ransomware simulation on ALL connected screens?\n\nEvery station locks and the run clock keeps going. It counts as downtime until you press Physical kanban is running.'))return command('attack');}
+function manualUp(){if(confirm('Is the physical kanban running?\n\nDowntime stops here; from now the line counts as up, on paper cards.'))return command('manual');}
+// Pause → Resume. Ransomware drill → Restore to digital, which asks how many cars were built on paper.
+function restore(){return state.attack&&!isPaused()?openRestoreDialog():command('restore');}
 function pause(){if(confirm('Pause production on ALL screens?\n\nThe run timer, batch releases and every station pad stop until you press Resume Production.'))return command('pause');}
 // Station 15 quality log (instructor). The entry choices live here so the live OEE view can redraw every second.
 // No model is preselected: the instructor picks one for every vehicle, so a run of the same
@@ -316,7 +319,7 @@ function complete11(){return command('complete11');}
 function complete6(){return command('complete6');}
 function complete1(){return command('complete1');}
 function completeSpare(){return command('completeSpare');}
-const ACTIONS={start,attack,restore,reset,pause,skipBatch,fault,faultClear,complete11,complete6,complete1,completeSpare,setTab:t=>setTab(t),
+const ACTIONS={start,attack,manualUp,restore,rsStep:d=>restoreStep(+d),rsCancel:()=>el('restore-dialog')?.close(),rsSave:saveRestore,reset,pause,skipBatch,fault,faultClear,complete11,complete6,complete1,completeSpare,setTab:t=>setTab(t),
   qcModel:m=>{qc.model=m==='A'?'A':'T';render();},qcSpare:()=>{qc.spare=!qc.spare;render();},qcGood:()=>logQuality('good'),qcNG:()=>logQuality('ng'),qcUndo,timerToggle:()=>command('timer',{show:!!state.hideTimer}),
   histGroup:g=>{if(EVENT_GROUPS.some(x=>x[0]===g))hist.group=g;render();},histSort:()=>{hist.oldest=!hist.oldest;render();}};
 document.addEventListener('click',e=>{
@@ -360,3 +363,54 @@ document.addEventListener('DOMContentLoaded',()=>{
   }catch{}
   if(params.get('key'))join(params).catch(e=>message(e.message));
 });
+
+// ---- Restore to digital (instructor, after a ransomware drill) ----------------------------------
+// The Cell Leader reports how many cars Station 11 completed on the physical kanban. They close the
+// oldest released orders in Heijunka sequence (with their spare tires); the server checks the count.
+const rs={built:0,busy:false,error:''};
+function restoreCandidates(){
+  const plan=currentPlan(),interval=intervalMsOf(plan);
+  const due=Math.min(plan.batchCount,Math.floor(Math.max(0,serverNow()-state.start-state.paused)/interval)+1);
+  return state.orders.slice(0,Math.min(state.orders.length,due*plan.batchSize)).filter(o=>o.status!=='complete');
+}
+function restoreDialogHTML(){
+  const c=restoreCandidates(),n=Math.min(rs.built,c.length),pick=c.slice(0,n);
+  const t=pick.filter(o=>o.model==='T').length,sp=pick.filter(o=>o.spare).length;
+  const down=state.manualAt?formatMMSS(state.manualAt-state.attackStart):formatMMSS(serverNow()-state.attackStart);
+  return '<div class="run-sheet restore-sheet"><h2 id="restore-dialog-title">Restore to digital</h2>'+
+    '<p class="rd-when">'+(state.manualAt?'Downtime '+down+', then physical kanban for '+formatMMSS(serverNow()-state.manualAt)+'.':'Downtime '+down+'. The physical kanban was not marked as running, so all of it counts as downtime.')+'</p>'+
+    '<label class="rs-label" for="rs-built">Cars completed at Station 11 on the physical kanban</label>'+
+    '<div class="rs-stepper"><button type="button" data-action="rsStep" data-arg="-1" aria-label="One fewer"'+(rs.busy||n<=0?' disabled':'')+'>−</button>'+
+    '<input id="rs-built" name="built" type="number" inputmode="numeric" min="0" max="'+c.length+'" step="1" value="'+n+'"'+(rs.busy?' disabled':'')+'>'+
+    '<button type="button" data-action="rsStep" data-arg="1" aria-label="One more"'+(rs.busy||n>=c.length?' disabled':'')+'>+</button></div>'+
+    '<p class="rs-preview">'+(n?'<b>'+esc(pick[0].id)+(n>1?' – '+esc(pick[n-1].id):'')+'</b> · '+t+' T / '+(n-t)+' A'+(sp?' · '+sp+' spare tire'+(sp>1?'s':''):''):'No cars: Station 11 starts again at <b>'+esc(c[0]?.id||'—')+'</b>.')+
+      '<span class="small muted"> Up to '+c.length+' released cars, in Heijunka order.</span></p>'+
+    '<p class="small muted">Stations unlock and the next batch follows the run clock. Supermarket counts stay as they were.</p>'+
+    (rs.error?'<p class="rd-error" role="alert">'+esc(rs.error)+'</p>':'')+
+    '<div class="rd-actions"><button type="button" data-action="rsCancel"'+(rs.busy?' disabled':'')+'>Cancel</button>'+
+    '<button type="button" class="success" data-action="rsSave"'+(rs.busy||!online?' disabled':'')+'>'+(rs.busy?'Restoring…':'Restore to digital')+'</button></div></div>';
+}
+function paintRestore(){const d=el('restore-dialog');if(d?.open){d.innerHTML=restoreDialogHTML();}}
+function openRestoreDialog(){
+  let d=el('restore-dialog');
+  if(!d){
+    d=document.createElement('dialog');d.id='restore-dialog';d.setAttribute('aria-labelledby','restore-dialog-title');document.body.append(d);
+    d.addEventListener('input',e=>{if(e.target.name==='built'){const v=Math.floor(Number(e.target.value));rs.built=Number.isFinite(v)?Math.max(0,v):0;rs.error='';
+      const p=d.querySelector('.rs-preview'),tmp=document.createElement('div');tmp.innerHTML=restoreDialogHTML();p.replaceWith(tmp.querySelector('.rs-preview'));}});
+    d.addEventListener('change',paintRestore);
+  }
+  Object.assign(rs,{built:0,busy:false,error:''});
+  d.innerHTML=restoreDialogHTML();
+  if(!d.open)d.showModal();
+  d.querySelector('#rs-built')?.focus();
+}
+function restoreStep(delta){rs.built=Math.max(0,Math.min(restoreCandidates().length,rs.built+delta));rs.error='';paintRestore();}
+async function saveRestore(){
+  const max=restoreCandidates().length;
+  if(!Number.isInteger(rs.built)||rs.built<0||rs.built>max){rs.error='Enter a whole number from 0 to '+max+'.';paintRestore();return;}
+  rs.busy=true;rs.error='';paintRestore();
+  const ok=await command('restore',{built:rs.built});
+  rs.busy=false;
+  if(ok&&!state.attack){el('restore-dialog')?.close();return;}
+  rs.error=el('messages')?.textContent||'Not restored yet. Check the count and try again.';paintRestore();
+}

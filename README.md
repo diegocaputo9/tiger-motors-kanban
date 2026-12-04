@@ -121,10 +121,9 @@ refresh or reopening the site never asks for it again (by request).
   These starters represent initial work in process, separate from the customer
   vehicles. Their completion leaves Supermarket 1 unchanged overall and adds the
   initial T work-in-process unit to Supermarket 2.
-- **Trigger ransomware** shows a visual training simulation on every station,
-  blocks station transactions, and pauses the shared production clock.
-- The instructor Dashboard displays the incident and retains **Restore production**.
-  Restore unlocks stations and compensates the production clock for the pause.
+- **Ransomware drill** shows a visual training simulation on every station and blocks
+  station transactions. The run clock keeps going (see "Physical kanban during the ransomware drill").
+- The instructor Dashboard then shows **Physical kanban is running** and **Restore to digital**.
 - **Reset run** resets production on all devices, without replacing their links.
 
 The ransomware display is a simulation. It does not encrypt or delete files.
@@ -323,7 +322,7 @@ unchanged and cannot be triggered while paused (`db/pause-resume.sql`,
 The instructor-only **Live OEE** tab (`oee.js`) updates every second during a run:
 
 - **Availability** = up time ÷ planned time. Instructor pauses are planned stops and are
-  excluded; ransomware drills are downtime.
+  excluded; a ransomware drill is downtime until the physical kanban is running.
 - **Performance** = vehicles completed at Station 11 ÷ vehicles that should have been
   completed at takt time during the up time (capped at 100%).
 - **Quality** = Good ÷ inspected, from the **Station 15 check** log on the same tab
@@ -374,7 +373,7 @@ test `tests/specials-optional.sql`.
 Station 11, Station 6, Station 1 and Spare Tire show a timer on the job card: the cycle time
 counts down (green, 60 s; Spare Tire 225 s), then the allowance to takt (amber; Spare Tire
 takt 265 s), then it turns red and counts up past takt. Every station, Station 11 included,
-says "Over takt · call team leader (andon)". The server stamps when each station's
+says "Over takt · call Cell Leader (andon)". The server stamps when each station's
 current job started (`state.cycle`, production-clock ms, `db/cycle-timer.sql`): every station
 starts with the run, a completion restarts that station, and work reaching an idle station
 starts it then (batch releases count from the release time). Pauses and drills freeze it.
@@ -445,3 +444,24 @@ non-station tabs; station links never show it and the server refuses it from the
   compacts in up to three steps (`fitStation()` in render.js); the Next row is never touched.
   iPad 11-inch layouts need no step and are unchanged.
 
+
+## Physical kanban during the ransomware drill (2026-12-04)
+
+The drill stops the digital system, not production: the Cell Leader sets up the physical kanban
+(paper Heijunka cards, posts at Stations 6 and 1) and the line carries on.
+
+- **Ransomware drill**: every station locks; the run clock and the 40/20-minute deadline keep going.
+  Digital batch releases wait; the physical Heijunka keeps the same release times.
+- **Physical kanban is running** (instructor, when the Cell Leader confirms): downtime ends here. In
+  Live OEE the time from the attack to this press is ransomware downtime; after it the line counts as
+  up (blue "Physical kanban" band on the chart and uptime bar).
+- **Restore to digital**: asks for the cars Station 11 completed on paper. They close the oldest
+  released orders in Heijunka sequence (with their spare tires), batch releases catch up to the run
+  clock, every station's cycle timer restarts, and stations unlock. Supermarket counts are left as they
+  were. The server rejects more cars than were released. Restoring without pressing Physical kanban
+  is running counts the whole drill as downtime.
+- Pause / Resume is unchanged: it still stops the clock and does not count against Availability.
+
+Server: `production_action` 'manual' (state.manualAt) and 'restore' with `p_config.built`; stops gain
+kind `manual` (up time); `run_metrics` ends an open drill's downtime at manualAt (`db/physical-kanban.sql`,
+test `tests/physical-kanban.sql`). The over-takt message on every station now says "call Cell Leader".
