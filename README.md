@@ -470,10 +470,11 @@ test `tests/physical-kanban.sql`). The over-takt message on every station now sa
 
 - Station links: during the ransomware drill a full-screen ransom note covers the whole iPad
   (header, clocks and work area). It reads like a real note: made-up gang "KILNLOCK", victim ID
-  from the run, "your network has been breached", 418 GB stolen-data threat, $100,000 in Monero
-  (XMR, Bitcoin +20%), Tor contact steps and a 72-hour countdown that ticks in sync on every
-  screen, plus the usual "do not" rules. The Tor address is fake (it fails Tor's checksum). A tiny
-  "Tiger Motors training simulation" line sits in the bottom corner. The instructor sees the same
+  from the run, "your network has been breached" (production system, ERP and backups encrypted), 418 GB stolen-data threat, $100,000 in Monero
+  (XMR), Tor contact steps and a 72-hour countdown that ticks in sync on every
+  screen, plus the usual "do not" rules. The Tor address is fake (it fails Tor's checksum).
+  The note uses the VT323 terminal font, self-hosted in `assets/fonts` (SIL Open Font License 1.1,
+  Copyright 2011 The VT323 Project Authors; licence in `assets/fonts/VT323-OFL.txt`). The instructor sees the same
   note inside the station tab, so the tabs stay usable. Pause still shows the paused screen.
 - Clocks: every clock, countdown and station timer reads one shared server second (`beatNow()` /
   `onBeat()` in app.js) and the tick is scheduled on that beat, so they all flip together exactly

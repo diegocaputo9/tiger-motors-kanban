@@ -20,16 +20,15 @@ function ransom(){
     '<div class="rw-body"><div class="rw-main">'+
       '<p class="rw-kicker">hello tiger motors<i class="rw-caret" aria-hidden="true"></i></p>'+
       '<h1 class="rw-title">YOUR NETWORK HAS BEEN BREACHED</h1>'+
-      '<p>All your production servers, MES, kanban and backups are encrypted. Nothing on this line works without our decryptor. Your files are not damaged, only locked.</p>'+
+      '<p>Your production system, ERP and backups are encrypted. Nothing on this line works without our decryptor. Your files are not damaged, only locked.</p>'+
       '<p>Before encryption we downloaded <b>418 GB</b> of your data: engineering drawings, supplier contracts, payroll, customer orders. If you ignore us, all of it goes on our blog.</p>'+
       '<ul class="rw-dont"><li>do not rename or modify encrypted files</li><li>do not restart or shut down machines</li><li>do not call police or &quot;recovery&quot; companies, they only take your money</li></ul>'+
     '</div><div class="rw-side">'+
-      '<div class="rw-price"><span>price</span><b>$100,000</b><em>in Monero (XMR)</em><small>pay in bitcoin = +20%</small></div>'+
+      '<div class="rw-price"><span>price</span><b>$100,000</b><em>in Monero (XMR)</em></div>'+
       '<div class="rw-clock"><span>price doubles and your data is published in</span><b id="ransom-timer">'+RANSOM_HOURS+':00:00</b></div>'+
       '<ol class="rw-steps"><li>Download Tor Browser</li><li>Open <code>http://'+RANSOM_ONION+'</code></li><li>Enter your ID</li></ol>'+
       '<p class="rw-proof">Send us 2 files, we decrypt them for free as proof.</p>'+
-    '</div></div>'+
-    '<p class="rw-sim">Tiger Motors training simulation</p></section>';
+    '</div></div></section>';
 }
 const isPaused=()=>state.attack&&state.pauseKind==='pause';
 // Conveyor fault: unplanned downtime. The run clock and Heijunka releases keep going,
