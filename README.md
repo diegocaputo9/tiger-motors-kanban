@@ -465,3 +465,17 @@ The drill stops the digital system, not production: the Cell Leader sets up the 
 Server: `production_action` 'manual' (state.manualAt) and 'restore' with `p_config.built`; stops gain
 kind `manual` (up time); `run_metrics` ends an open drill's downtime at manualAt (`db/physical-kanban.sql`,
 test `tests/physical-kanban.sql`). The over-takt message on every station now says "call Cell Leader".
+
+## Ransomware drill screen and steady clocks (2026-12-16)
+
+- Station links: during the ransomware drill a full-screen ransom note covers the whole iPad
+  (header, clocks and work area). It reads like a real note: made-up gang "KILNLOCK", victim ID
+  from the run, "your network has been breached", 418 GB stolen-data threat, $100,000 in Monero
+  (XMR, Bitcoin +20%), Tor contact steps and a 72-hour countdown that ticks in sync on every
+  screen, plus the usual "do not" rules. The Tor address is fake (it fails Tor's checksum). A tiny
+  "Tiger Motors training simulation" line sits in the bottom corner. The instructor sees the same
+  note inside the station tab, so the tabs stay usable. Pause still shows the paused screen.
+- Clocks: every clock, countdown and station timer reads one shared server second (`beatNow()` /
+  `onBeat()` in app.js) and the tick is scheduled on that beat, so they all flip together exactly
+  once a second. Text is only rewritten when it changes. The Live OEE watermark no longer uses a
+  blend mode (it forced a full-screen recomposite every tick on large high-resolution displays).

@@ -82,7 +82,8 @@ function syncClock(serverTime,sentAt){
   const offset=serverTime+rtt/2-nowPerf,current=serverEpoch-clockAnchor;
   bestRtt=Math.min(bestRtt*1.02,rtt);
   if(!clockSet||Math.abs(offset-current)>1500){serverEpoch=offset;clockSet=true;}
-  else serverEpoch=current+(offset-current)*(rtt<=bestRtt*1.25?0.5:0.1);
+  // Gentle corrections keep the tick rhythm steady; network jitter of a few tens of ms is ignored.
+  else if(Math.abs(offset-current)>15)serverEpoch=current+(offset-current)*(rtt<=bestRtt*1.25?0.25:0.05);
   clockAnchor=0;
 }
 function applySnapshot(data,sentAt){
@@ -151,11 +152,17 @@ function countdown(){
   return 'Next batch in '+formatMMSS(nextBatchMs());
 }
 function nextBatchMs(){
-  const plan=currentPlan(),now=isPaused()?state.attackStart:serverNow();
-  return Math.max(0,state.released*intervalMsOf(plan)-(now-state.start-state.paused));
+  const plan=currentPlan(),now=isPaused()?onBeat(state.attackStart):beatNow();
+  return Math.max(0,state.released*intervalMsOf(plan)-(now-onBeat(state.start+state.paused)));
 }
 function formatMMSS(ms){return String(Math.floor(ms/60000)).padStart(2,'0')+':'+String(Math.floor(ms%60000/1000)).padStart(2,'0');}
 function serverNow(){return serverEpoch+performance.now()-clockAnchor;}
+// One shared beat for everything shown in seconds: the current server second, and moments
+// snapped to it. Clocks, countdowns and station timers then all flip together once a second
+// (within half a second of the exact value) instead of each on its own phase.
+const beatNow=()=>Math.floor(serverNow()/1000)*1000;
+const onBeat=t=>Math.round(t/1000)*1000;
+const setText=(node,v)=>{if(node&&node.textContent!==v)node.textContent=v;};
 const wallClockFormat=new Intl.DateTimeFormat('en-US',{
   timeZone:'America/Chicago',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,timeZoneName:'short'
 });
@@ -177,24 +184,25 @@ function formatElapsed(start,end){
 }
 let lastOeeSecond=0;
 function updateClocks(){
-  const now=serverNow();
-  el('wall-clock').textContent=wallClockFormat.format(now);
-  el('wall-clock').dateTime=new Date(now).toISOString();
-  el('run-clock').textContent=!state?'00:00:00':!online?'Waiting for connection':state.start===null?'00:00:00':
-    formatElapsed(state.start,(isPaused()?state.attackStart:now)-state.paused);
+  const now=serverNow(),beat=beatNow(),wall=el('wall-clock');
+  // Only touch the text when it changes: fewer repaints, steadier text on large displays.
+  setText(wall,wallClockFormat.format(beat));
+  if(wall.dateTime.slice(0,19)!==new Date(beat).toISOString().slice(0,19))wall.dateTime=new Date(beat).toISOString();
+  const runEnd=state&&state.start!==null?(isPaused()?onBeat(state.attackStart):beat):0,runBase=state&&state.start!==null?onBeat(state.start+state.paused):0;
+  setText(el('run-clock'),!state?'00:00:00':!online?'Waiting for connection':state.start===null?'00:00:00':formatElapsed(runBase,runEnd));
   // Past the target duration the run clock turns red; the run itself keeps going.
   const target=state?currentPlan().runMinutes*60000:0;
-  const elapsed=state&&state.start!==null?(isPaused()?state.attackStart:now)-state.paused-state.start:0;
+  const elapsed=state&&state.start!==null?runEnd-runBase:0;
   const over=!!state&&online&&state.start!==null&&elapsed>=target;
   el('run-clock').closest('.clock-chip').classList.toggle('overtime',over);
-  el('run-clock-label').textContent='Run time'+(state?(over?' · past '+currentPlan().runMinutes+' min target':' · '+currentPlan().runMinutes+' min target'):'')+(state&&isPaused()?' · paused':state?.attack?' · ransomware drill':'');
-  el('batch-clock').textContent=state?countdown():'Waiting for production';
+  setText(el('run-clock-label'),'Run time'+(state?(over?' · past '+currentPlan().runMinutes+' min target':' · '+currentPlan().runMinutes+' min target'):'')+(state&&isPaused()?' · paused':state?.attack?' · ransomware drill':''));
+  setText(el('batch-clock'),state?countdown():'Waiting for production');
   // Live OEE redraws once a second (availability and the target line move with time).
   const sec=Math.floor(now/1000);
   if(tab==='OEE'&&state&&sec!==lastOeeSecond){lastOeeSecond=sec;render();}
   const skip=el('skip-batch');
   if(skip){skip.hidden=!canSkip();skip.disabled=busy||!online;}
-  updateTaktTimer();
+  updateTaktTimer();updateRansomTimer();
   runSaveTick();
   const big=el('station-countdown');
   if(big&&state){
@@ -353,7 +361,15 @@ setInterval(async()=>{
   if(pending&&!busy){await sendPending();return;}
   await refresh();
 },2000);
-setInterval(updateClocks,250);
+// Clock ticks are lined up with the shared server second (every quarter second, just after the
+// boundary), so every clock and countdown flips together exactly once a second. A free-running
+// 250 ms timer made seconds last 0.75-1.25 s, which looked jumpy on large screens.
+function scheduleClocks(){
+  let wait=250-((serverNow()%250)+250)%250+8;
+  if(!Number.isFinite(wait)||wait<20||wait>260)wait=250;
+  setTimeout(()=>{try{updateClocks();}finally{scheduleClocks();}},wait);
+}
+scheduleClocks();
 document.addEventListener('DOMContentLoaded',()=>{
   updateClocks();
   let params=new URLSearchParams(location.hash.slice(1));

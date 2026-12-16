@@ -1,7 +1,36 @@
 const MODELS={"11": {"A": "assets/model_a_image.png", "T": "assets/img_11_t.png"}, "6": {"A": "assets/img_6_a.png", "T": "assets/img_6_t.png"}, "1": {"A": "assets/img_1_a.png", "T": "assets/img_1_t.png"}};
 // Every value that comes from the database goes through escapeHTML (esc) before reaching innerHTML.
 const esc=escapeHTML;
-function ransom(){return '<div class="attack"><div class="attack-lock" aria-hidden="true">🔒</div><h1>YOUR PRODUCTION SYSTEM IS LOCKED</h1><h2 class="attack-alert">RANSOMWARE INCIDENT — ACCESS DENIED</h2><div class="amount">$100,000 USD in Bitcoin</div><h2 class="attack-alert attack-deadline">You have 10 days or your system and history will be wiped clean.</h2></div>'}
+// Ransomware drill screen. Written the way real ransom notes read (victim ID, Tor contact,
+// countdown, stolen-data threat, Monero, "do not" rules), for a made-up gang, KILNLOCK. The Tor
+// address fails Tor's own checksum, so it can never point anywhere. On station links it covers
+// the whole screen; the instructor sees it inside the station tab so the tabs stay usable.
+const RANSOM_ONION='kilnl5qqnyzvcfiphgqunmprrt23jc6djc6xvnyliqfrjruv2ytgi5yr.onion';
+const RANSOM_HOURS=72;
+function ransomId(){const g=String(state.generation||'').replace(/[^0-9a-f]/gi,'').toUpperCase().slice(0,16).padEnd(16,'0');return g.match(/.{4}/g).join('-');}
+function ransomLeft(){
+  if(!state?.attackStart)return RANSOM_HOURS+':00:00';
+  const left=Math.max(0,RANSOM_HOURS*3600000-(beatNow()-onBeat(state.attackStart))),sec=Math.floor(left/1000);
+  return [Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(n=>String(n).padStart(2,'0')).join(':');
+}
+function updateRansomTimer(){const t=document.getElementById('ransom-timer');if(t&&state)setText(t,ransomLeft());}
+function ransom(){
+  return '<section class="rw'+(role==='station'?' rw-full':'')+'" role="alert" aria-label="Production system locked by ransomware (training drill)">'+
+    '<header class="rw-bar"><span class="rw-brand">KILNLOCK</span><span class="rw-id">ID '+esc(ransomId())+'</span></header>'+
+    '<div class="rw-body"><div class="rw-main">'+
+      '<p class="rw-kicker">hello tiger motors<i class="rw-caret" aria-hidden="true"></i></p>'+
+      '<h1 class="rw-title">YOUR NETWORK HAS BEEN BREACHED</h1>'+
+      '<p>All your production servers, MES, kanban and backups are encrypted. Nothing on this line works without our decryptor. Your files are not damaged, only locked.</p>'+
+      '<p>Before encryption we downloaded <b>418 GB</b> of your data: engineering drawings, supplier contracts, payroll, customer orders. If you ignore us, all of it goes on our blog.</p>'+
+      '<ul class="rw-dont"><li>do not rename or modify encrypted files</li><li>do not restart or shut down machines</li><li>do not call police or &quot;recovery&quot; companies, they only take your money</li></ul>'+
+    '</div><div class="rw-side">'+
+      '<div class="rw-price"><span>price</span><b>$100,000</b><em>in Monero (XMR)</em><small>pay in bitcoin = +20%</small></div>'+
+      '<div class="rw-clock"><span>price doubles and your data is published in</span><b id="ransom-timer">'+RANSOM_HOURS+':00:00</b></div>'+
+      '<ol class="rw-steps"><li>Download Tor Browser</li><li>Open <code>http://'+RANSOM_ONION+'</code></li><li>Enter your ID</li></ol>'+
+      '<p class="rw-proof">Send us 2 files, we decrypt them for free as proof.</p>'+
+    '</div></div>'+
+    '<p class="rw-sim">Tiger Motors training simulation</p></section>';
+}
 const isPaused=()=>state.attack&&state.pauseKind==='pause';
 // Conveyor fault: unplanned downtime. The run clock and Heijunka releases keep going,
 // but no station can complete work until the instructor marks the conveyor back up.
@@ -119,13 +148,13 @@ function taktTimer(kind,station){
 }
 // Production-clock time (ms since start, excluding pauses and drills).
 // Only a Pause freezes it: during a ransomware drill the run clock keeps going (the physical kanban takes over).
-function activeRunMs(){return state.start===null?0:(isPaused()?state.attackStart:serverNow())-state.paused-state.start;}
+function activeRunMs(){return state.start===null?0:(isPaused()?onBeat(state.attackStart):beatNow())-onBeat(state.paused+state.start);}
 // The server stamps when each station's current job started (state.cycle, production-clock ms),
 // so every screen shows the same count and switching tabs never restarts it.
 const cycleSeen={};
 function cycleStart(station){
   const v=state.cycle?.[station];
-  if(typeof v==='number')return v;
+  if(typeof v==='number')return onBeat(v);
   const key=state.start+':'+station;
   if(cycleSeen[key]==null)cycleSeen[key]=activeRunMs();
   return cycleSeen[key];
@@ -265,6 +294,7 @@ function render(){
   if(!state)return;
   const isStation=['Station 11','Station 6','Station 1','Spare Tire'].includes(tab);
   document.body.classList.toggle('station-screen',isStation);
+  document.body.classList.toggle('ransom-takeover',role==='station'&&!!state.attack&&!isPaused());
   const h1=document.querySelector('header h1'),title=STATION_TITLES[tab];
   const headHTML=isStation?'<span class="station-tag">'+title[0]+'</span><span class="station-sub">'+title[1]+'</span>':'Tiger Motors | Digital Heijunka &amp; Kanban';
   if(h1.innerHTML!==headHTML)h1.innerHTML=headHTML;
@@ -307,7 +337,7 @@ function render(){
       (app.querySelector('.build-details')?.innerText||app.querySelector('.empty-work h3, .batch-wait-label')?.innerText||'').replace(/\s+/g,' ').trim());
   }
   renderedScheduleState=scheduleState;
-  updateNextButton();updateActionButtons();updateTaktTimer();
+  updateNextButton();updateActionButtons();updateTaktTimer();updateRansomTimer();
   if(refit){refit=false;fitStation();}
 }
 // Short laptop/desktop windows: when the left column (model, counter, timer) does not fit next to
