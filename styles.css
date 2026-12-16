@@ -1031,3 +1031,6 @@ body.ransom-takeover{overflow:hidden}
   .rw-price b{font-size:clamp(2.9rem,1.3rem + 3.2vh,4.5rem)}
   .rw-clock b{font-size:clamp(4rem,1.6rem + 5vh,6.9rem)}
 }
+/* Instructor's station tab: never clip the note. It is scaled to fit (fitRansom in render.js); if a
+   window is still too short it scrolls inside the box instead of losing its top and bottom. */
+.rw:not(.rw-full) .rw-body{overflow-y:auto;align-content:safe center}

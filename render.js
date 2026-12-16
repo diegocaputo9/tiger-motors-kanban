@@ -337,12 +337,19 @@ function render(){
   }
   renderedScheduleState=scheduleState;
   updateNextButton();updateActionButtons();updateTaktTimer();updateRansomTimer();
-  if(refit){refit=false;fitStation();}
+  if(refit){refit=false;fitStation();fitRansom();}
 }
 // Short laptop/desktop windows: when the left column (model, counter, timer) does not fit next to
 // the picture, compact it in steps (fit-1..3) instead of letting it run into the Next row. Each
 // step only touches the left column, never the footer, so the Next button stays where it is.
 // iPad 11-inch layouts fit without any step and are unchanged.
+// Instructor's station tab during the drill: the note gets a shorter box (header, clocks and tabs
+// stay), so scale it down in steps until it fits. Station iPads use the full-screen note instead.
+function fitRansom(){
+  const rw=document.querySelector('.rw:not(.rw-full)'),body=rw?.querySelector('.rw-body');
+  if(!body)return;
+  for(const z of [1,.92,.85,.78,.72,.66]){body.style.zoom=z===1?'':String(z);if(body.scrollHeight<=body.clientHeight+1)break;}
+}
 function fitStation(){
   const b=document.body,steps=['fit-1','fit-2','fit-3'];
   b.classList.remove(...steps);
@@ -353,5 +360,5 @@ function fitStation(){
   for(const c of steps){if(!over())break;b.classList.add(c);}
 }
 function setTab(t){if(!TABS.includes(t)||(role!=='instructor'&&t!==allowedTab))return;tab=t;updateHash();render()}
-document.fonts?.ready.then(()=>fitStation());
-window.addEventListener('resize',()=>{fitStation();const b=document.getElementById('takt-timer');if(b)placeTaktLabels(b);});
+document.fonts?.ready.then(()=>{fitStation();fitRansom();});
+window.addEventListener('resize',()=>{fitStation();fitRansom();const b=document.getElementById('takt-timer');if(b)placeTaktLabels(b);});
