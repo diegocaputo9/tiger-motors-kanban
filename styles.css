@@ -1041,7 +1041,9 @@ body.ransom-takeover{overflow:hidden}
   font-size:clamp(1.2rem,.9rem + .82vw,1.65rem);letter-spacing:.06em;color:var(--rw-ink)}
 .rw-term-in{display:flex;flex-direction:column}
 .rw-term-in.shift{animation:rw-shift .32s cubic-bezier(.2,.8,.3,1)}
-.rw-line{height:1.32em;line-height:1.32em;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.rw-line{line-height:1.32em;overflow-wrap:anywhere;padding-left:2ch;text-indent:-2ch}
+/* A long line wraps onto a second row instead of being cut; the box keeps four rows and the
+   newest text stays at the bottom, so older rows simply move out of view at the top. */
 .rw-line::before{content:"> ";color:var(--rw-red)}
 .rw-line:nth-last-child(2){opacity:.62}
 .rw-line:nth-last-child(3){opacity:.36}

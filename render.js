@@ -20,7 +20,7 @@ function updateRansomTimer(){const t=document.getElementById('ransom-timer');if(
 // Human timing: uneven keystrokes, pauses between words and after punctuation, the odd hesitation,
 // and occasional typos that are backspaced and corrected. Older lines scroll up and fade.
 const TERM_LINES=['hello tiger motors','your line just stopped. that was us','every minute you are down costs you money',
-  'we can see all your stations','backups? we deleted them last week','your drawings are already on our server',
+  'we can see all your stations.....we have access to your labs cameras','backups? we deleted them last week','your drawings are already on our server',
   'your customers will not get their cars','talk to us before the timer runs out','we did this to bigger companies than you',
   'we are patient. are you?','the price only goes up from here'];
 const TERM_PINGS=['still waiting','tick tock','does your plant manager know yet?','...','we are not going anywhere','clock is running'];
