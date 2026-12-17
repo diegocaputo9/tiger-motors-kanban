@@ -6,7 +6,7 @@ const esc=escapeHTML;
 // address fails Tor's own checksum, so it can never point anywhere. On station links it covers
 // the whole screen; the instructor sees it inside the station tab so the tabs stay usable.
 const RANSOM_ONION='kilnl5qqnyzvcfiphgqunmprrt23jc6djc6xvnyliqfrjruv2ytgi5yr.onion';
-const RANSOM_HOURS=72;
+const RANSOM_HOURS=24;
 function ransomId(){const g=String(state.generation||'').replace(/[^0-9a-f]/gi,'').toUpperCase().slice(0,16).padEnd(16,'0');return g.match(/.{4}/g).join('-');}
 function ransomLeft(){
   if(!state?.attackStart)return RANSOM_HOURS+':00:00';

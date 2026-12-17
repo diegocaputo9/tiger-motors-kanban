@@ -471,7 +471,7 @@ test `tests/physical-kanban.sql`). The over-takt message on every station now sa
 - Station links: during the ransomware drill a full-screen ransom note covers the whole iPad
   (header, clocks and work area). It reads like a real note: made-up gang "KILNLOCK", victim ID
   from the run, "your network has been breached" (production system, ERP and backups encrypted), 418 GB stolen-data threat, $100,000 in Monero
-  (XMR), Tor contact steps and a 72-hour countdown that ticks in sync on every
+  (XMR), Tor contact steps and a 24-hour countdown that ticks in sync on every
   screen, plus the usual "do not" rules. The Tor address is fake (it fails Tor's checksum).
   Above the headline the attacker "types" live: "hello tiger motors", then a new line every 7-16 s
   ("your line just stopped. that was us", ...) and short pings later; older lines scroll up and fade.
