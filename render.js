@@ -23,7 +23,7 @@ const TERM_LINES=['hello tiger motors','your line just stopped. that was us','ev
   'we can see all your stations.....we have access to your labs cameras','backups? we deleted them last week','your drawings are already on our server',
   'your customers will not get their cars','talk to us before the timer runs out','we did this to bigger companies than you',
   'we are patient. are you?','the price only goes up from here'];
-const TERM_PINGS=['still waiting','tick tock','HAHAHAHAHA','does your plant manager know yet?','...','we are not going anywhere','clock is running'];
+const TERM_PINGS=['still waiting','tick tock','HAHAHAHAHA','does your plant manager know yet?','...','we are not going anywhere','clock is running','we see you walking around','nice try. that will not work','your IT guy cannot help you','we are still inside','every car you do not build is on you','we read your emails too','turning it off and on again? cute','who has the decryptor? we do','we have all the time in the world. you do not'];
 const TERM_ROWS=4;
 const KEY_ROWS=['qwertyuiop','asdfghjkl','zxcvbnm'];
 function nearKey(ch,rnd){
@@ -424,7 +424,7 @@ function render(){
   }
   renderedScheduleState=scheduleState;
   updateNextButton();updateActionButtons();updateTaktTimer();updateRansomTimer();startTerm();
-  if(refit){refit=false;fitStation();fitRansom();}
+  if(refit){refit=false;fitStation();fitRansom();if(document.querySelector('.rw'))setTimeout(fitRansom,700);}
 }
 // Short laptop/desktop windows: when the left column (model, counter, timer) does not fit next to
 // the picture, compact it in steps (fit-1..3) instead of letting it run into the Next row. Each
@@ -433,9 +433,11 @@ function render(){
 // Instructor's station tab during the drill: the note gets a shorter box (header, clocks and tabs
 // stay), so scale it down in steps until it fits. Station iPads use the full-screen note instead.
 function fitRansom(){
-  const rw=document.querySelector('.rw:not(.rw-full)'),body=rw?.querySelector('.rw-body');
+  const rw=document.querySelector('.rw'),body=rw?.querySelector('.rw-body');
   if(!body)return;
-  for(const z of [1,.92,.85,.78,.72,.66]){body.style.zoom=z===1?'':String(z);if(body.scrollHeight<=body.clientHeight+1)break;}
+  // Full-screen note (station links): shrink at most to 78 % so it stays readable on a phone; the rest scrolls.
+  const steps=rw.classList.contains('rw-full')?[1,.92,.85,.78]:[1,.92,.85,.78,.72,.66];
+  for(const z of steps){body.style.zoom=z===1?'':String(z);if(body.scrollHeight<=body.clientHeight+1)break;}
 }
 function fitStation(){
   const b=document.body,steps=['fit-1','fit-2','fit-3'];
@@ -448,4 +450,5 @@ function fitStation(){
 }
 function setTab(t){if(!TABS.includes(t)||(role!=='instructor'&&t!==allowedTab))return;tab=t;updateHash();render()}
 document.fonts?.ready.then(()=>{fitStation();fitRansom();});
+document.fonts?.addEventListener?.('loadingdone',()=>fitRansom());
 window.addEventListener('resize',()=>{fitStation();fitRansom();const b=document.getElementById('takt-timer');if(b)placeTaktLabels(b);});

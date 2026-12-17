@@ -480,6 +480,11 @@ test `tests/physical-kanban.sql`). The over-takt message on every station now sa
   The note uses the VT323 terminal font, self-hosted in `assets/fonts` (SIL Open Font License 1.1,
   Copyright 2011 The VT323 Project Authors; licence in `assets/fonts/VT323-OFL.txt`). The instructor sees the same
   note inside the station tab, so the tabs stay usable. Pause still shows the paused screen.
+- Phones (2026-12-17): a station link opened on a phone sideways (under 500 px tall) or on a small
+  phone upright (under 600 x 740 px) scrolls instead of using the no-scroll iPad layout; the model
+  picture keeps a fixed height and nothing overlaps. The ransom note gets smaller type on phones and
+  is scaled to fit (`fitRansom`, down to 78 %), with any remainder scrolling under the red bar.
+  iPads never match these phone rules.
 - Clocks: every clock, countdown and station timer reads one shared server second (`beatNow()` /
   `onBeat()` in app.js) and the tick is scheduled on that beat, so they all flip together exactly
   once a second. Text is only rewritten when it changes. The Live OEE watermark no longer uses a

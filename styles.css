@@ -897,6 +897,23 @@ body[data-team="eagles"]::after{background-image:url("assets/teams/eagles.png")}
 .fit-3 .tt-labels{margin-top:4px}
 .fit-3 .tt-alert{height:30px}
 
+/* Phones (2026-12-17): a station link opened on a phone (sideways, or a small phone upright) is too
+   short for the no-scroll iPad layout. There the page scrolls instead: everything keeps its natural
+   size and the model picture keeps a fixed height. iPads never match these queries. */
+@media(max-height:500px) and (orientation:landscape),(max-width:600px) and (max-height:740px) and (orientation:portrait){
+  body.station-screen{height:auto;min-height:100vh;min-height:100dvh}
+  .station-screen main{flex:none}
+  .station-panel{grid-template-rows:auto auto}
+  .station-work:not(.empty-work) .build-preview{height:clamp(150px,44vw,230px);align-self:center}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .station-screen #connection{padding:4px 16px}
+  .station-work:not(.empty-work){grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:18px}
+  .station-work:not(.empty-work) .build-preview{height:200px}
+  .build-model{white-space:nowrap;font-size:2.2rem}
+  .work-actions{grid-template-columns:minmax(0,1fr) minmax(220px,50%)}
+}
+
 /* Manual run entry (2026-12-03): "+" on the Saved production runs card. */
 .hist-tools{display:flex;align-items:center;gap:8px;flex:none}
 button.add-run{position:relative;width:40px;height:40px;min-height:40px;padding:0;border-radius:12px;flex:none;
@@ -1033,7 +1050,27 @@ body.ransom-takeover{overflow:hidden}
 }
 /* Instructor's station tab: never clip the note. It is scaled to fit (fitRansom in render.js); if a
    window is still too short it scrolls inside the box instead of losing its top and bottom. */
-.rw:not(.rw-full) .rw-body{overflow-y:auto;align-content:safe center}
+.rw .rw-body{overflow-y:auto;overscroll-behavior:contain;align-content:safe center}
+/* Phones (2026-12-17): smaller type and tighter spacing so the whole note reads on a phone
+   station link; fitRansom then scales it a little more, and anything left scrolls under the bar. */
+@media(max-width:600px),(max-height:500px) and (orientation:landscape){
+  .rw-bar{padding:8px 14px;gap:10px;font-size:1rem}
+  .rw-brand{letter-spacing:.3em}
+  .rw-body{gap:4px 22px;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px))}
+  .rw-term{font-size:1.05rem;margin-bottom:.5em}
+  .rw-title{font-size:1.85rem;margin:.05em 0 .4em}
+  .rw p{font-size:1.08rem;line-height:1.25;margin-bottom:.6em}
+  .rw-dont,.rw-steps{font-size:1.02rem;line-height:1.25}
+  .rw-dont{margin-top:.5em}
+  .rw-price{padding:10px 14px}
+  .rw-price span,.rw-clock span{font-size:.92rem;letter-spacing:.1em}
+  .rw-price b{font-size:2.2rem}
+  .rw-price em{font-size:1.1rem}
+  .rw-clock{margin:10px 0}
+  .rw-clock b{font-size:2.9rem}
+  .rw-proof{font-size:.98rem!important}
+}
+@media(max-height:500px) and (orientation:landscape){.rw-body{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
 
 /* Live typing in the ransom note (termTick in render.js): four rows, newest at the bottom, older
    rows fade as they scroll up. The cursor stays solid while typing and blinks when idle. */
