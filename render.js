@@ -424,7 +424,10 @@ function render(){
   }
   renderedScheduleState=scheduleState;
   updateNextButton();updateActionButtons();updateTaktTimer();updateRansomTimer();startTerm();
-  if(refit){refit=false;fitStation();fitRansom();if(document.querySelector('.rw'))setTimeout(fitRansom,700);}
+  if(refit){refit=false;fitStation();fitRansom();
+    // Fit again once the picture, fonts and timer labels have settled.
+    clearTimeout(render.refitT);render.refitT=setTimeout(()=>{fitStation();fitRansom();},700);
+    document.querySelector('.build-preview img')?.addEventListener('load',()=>fitStation(),{once:true});}
 }
 // Short laptop/desktop windows: when the left column (model, counter, timer) does not fit next to
 // the picture, compact it in steps (fit-1..3) instead of letting it run into the Next row. Each
@@ -435,18 +438,27 @@ function render(){
 function fitRansom(){
   const rw=document.querySelector('.rw'),body=rw?.querySelector('.rw-body');
   if(!body)return;
-  // Full-screen note (station links): shrink at most to 78 % so it stays readable on a phone; the rest scrolls.
-  const steps=rw.classList.contains('rw-full')?[1,.92,.85,.78]:[1,.92,.85,.78,.72,.66];
+  // Shrinks until the whole note fits (station links never scroll), smallest steps only on tiny windows.
+  const steps=[1,.92,.85,.78,.72,.66,.6,.55,.5];
   for(const z of steps){body.style.zoom=z===1?'':String(z);if(body.scrollHeight<=body.clientHeight+1)break;}
 }
 function fitStation(){
   const b=document.body,steps=['fit-1','fit-2','fit-3'];
-  b.classList.remove(...steps);
+  b.classList.remove(...steps,'phone-zoom');b.style.removeProperty('--pz');
   if(!b.classList.contains('station-screen'))return;
   const work=document.querySelector('.station-work'),det=document.querySelector('.build-details');
-  if(!work||!det)return;
-  const over=()=>det.getBoundingClientRect().height>work.getBoundingClientRect().height+1;
-  for(const c of steps){if(!over())break;b.classList.add(c);}
+  // Station pages never scroll: the page must fit the window and the details must fit their card.
+  const pageOver=()=>document.documentElement.scrollHeight>innerHeight+1||document.documentElement.scrollWidth>innerWidth+1;
+  const over=()=>pageOver()||(work&&det&&det.getBoundingClientRect().height>work.getBoundingClientRect().height+1);
+  // The card's entry animation moves it while it starts; measure without it, then let it play.
+  if(work)work.style.animation='none';
+  if(work&&det)for(const c of steps){if(!over())break;b.classList.add(c);}
+  // Last resort (very small windows): scale the whole work card down until it fits.
+  if(over()){
+    b.classList.add('phone-zoom');
+    for(const z of [.94,.88,.82,.76,.7,.64,.58]){b.style.setProperty('--pz',z);if(!over())break;}
+  }
+  if(work)work.style.animation='';
 }
 function setTab(t){if(!TABS.includes(t)||(role!=='instructor'&&t!==allowedTab))return;tab=t;updateHash();render()}
 document.fonts?.ready.then(()=>{fitStation();fitRansom();});
