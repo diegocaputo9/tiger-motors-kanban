@@ -1034,3 +1034,20 @@ body.ransom-takeover{overflow:hidden}
 /* Instructor's station tab: never clip the note. It is scaled to fit (fitRansom in render.js); if a
    window is still too short it scrolls inside the box instead of losing its top and bottom. */
 .rw:not(.rw-full) .rw-body{overflow-y:auto;align-content:safe center}
+
+/* Live typing in the ransom note (termTick in render.js): four rows, newest at the bottom, older
+   rows fade as they scroll up. The cursor stays solid while typing and blinks when idle. */
+.rw-term{height:calc(4 * 1.32em);overflow:hidden;margin:0 0 .8em;display:flex;flex-direction:column;justify-content:flex-end;
+  font-size:clamp(1.2rem,.9rem + .82vw,1.65rem);letter-spacing:.06em;color:var(--rw-ink)}
+.rw-term-in{display:flex;flex-direction:column}
+.rw-term-in.shift{animation:rw-shift .32s cubic-bezier(.2,.8,.3,1)}
+.rw-line{height:1.32em;line-height:1.32em;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.rw-line::before{content:"> ";color:var(--rw-red)}
+.rw-line:nth-last-child(2){opacity:.62}
+.rw-line:nth-last-child(3){opacity:.36}
+.rw-line:nth-last-child(4){opacity:.18}
+.rw-term .rw-caret{height:1em;vertical-align:-.12em;margin-left:.15em}
+.rw-term.typing .rw-caret{animation:none;opacity:1}
+@keyframes rw-shift{from{transform:translateY(1.32em)}to{transform:none}}
+@media(orientation:portrait) and (min-height:900px){.rw-term{font-size:clamp(1.3rem,.55rem + 1.5vh,1.85rem)}}
+@media(prefers-reduced-motion:reduce){.rw-term-in.shift{animation:none}}

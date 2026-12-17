@@ -13,12 +13,97 @@ function ransomLeft(){
   const left=Math.max(0,RANSOM_HOURS*3600000-(beatNow()-onBeat(state.attackStart))),sec=Math.floor(left/1000);
   return [Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
-function updateRansomTimer(){const t=document.getElementById('ransom-timer');if(t&&state)setText(t,ransomLeft());}
+function updateRansomTimer(){const t=document.getElementById('ransom-timer');if(t&&state){setText(t,ransomLeft());startTerm();}}
+// Live "typing" in the ransom note, as if the attacker is typing on another computer. The whole
+// script is worked out from the drill's start time with a seeded random generator, so every screen
+// types the same character at the same moment, and a screen that reloads mid-drill catches up.
+// Human timing: uneven keystrokes, pauses between words and after punctuation, the odd hesitation,
+// and occasional typos that are backspaced and corrected. Older lines scroll up and fade.
+const TERM_LINES=['hello tiger motors','your line just stopped. that was us','every minute you are down costs you money',
+  'we can see all your stations','backups? we deleted them last week','your drawings are already on our server',
+  'your customers will not get their cars','talk to us before the timer runs out','we did this to bigger companies than you',
+  'we are patient. are you?','the price only goes up from here'];
+const TERM_PINGS=['still waiting','tick tock','does your plant manager know yet?','...','we are not going anywhere','clock is running'];
+const TERM_ROWS=4;
+const KEY_ROWS=['qwertyuiop','asdfghjkl','zxcvbnm'];
+function nearKey(ch,rnd){
+  for(let r=0;r<3;r++){const i=KEY_ROWS[r].indexOf(ch);if(i<0)continue;
+    const opts=[KEY_ROWS[r][i-1],KEY_ROWS[r][i+1],KEY_ROWS[r-1]?.[i],KEY_ROWS[r+1]?.[i]].filter(Boolean);
+    return opts[Math.floor(rnd()*opts.length)];}
+  return ch;
+}
+function seededRandom(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
+function typeLine(text,rnd){
+  const ev=[];let t=0,out='';
+  for(let i=0;i<text.length;i++){
+    const ch=text[i],prev=text[i-1];
+    let d=55+rnd()*85+(rnd()<.18?60+rnd()*160:0);              // uneven keystrokes, some slower
+    if(prev===' ')d+=30+rnd()*140;                              // starting a new word
+    if(prev&&'.,?!'.includes(prev))d+=220+rnd()*520;            // after punctuation
+    if(rnd()<.035)d+=450+rnd()*1100;                            // a moment to think
+    t+=d;
+    if(/[a-z]/.test(ch)&&i>1&&rnd()<.04){                       // typo, noticed, backspaced, fixed
+      out+=nearKey(ch,rnd);ev.push({t,s:out});
+      if(rnd()<.35&&i<text.length-1){t+=60+rnd()*90;out+=text[i+1];ev.push({t,s:out});}
+      t+=170+rnd()*320;
+      while(out.length>i){out=out.slice(0,-1);t+=70+rnd()*60;ev.push({t,s:out});}
+      t+=60+rnd()*110;
+    }
+    out+=ch;ev.push({t,s:out});
+  }
+  return ev;
+}
+let termPlanKey='',termPlanCache=[];
+function termPlan(){
+  const key=state.generation+':'+state.attackStart;
+  if(key===termPlanKey)return termPlanCache;
+  let h=2166136261;for(const c of key){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}
+  const rnd=seededRandom(h),plan=[];let t=1600;               // the note appears, then the typing starts
+  const add=(text,gap)=>{const ev=typeLine(text,rnd);plan.push({start:t,ev,end:t+ev[ev.length-1].t});t=plan[plan.length-1].end+gap;};
+  TERM_LINES.forEach((x,i)=>add(x,i===0?2500+rnd()*1500:6500+rnd()*9500));
+  for(let i=0;t<3*3600000&&i<400;i++)add(TERM_PINGS[Math.floor(rnd()*TERM_PINGS.length)],35000+rnd()*40000);
+  termPlanKey=key;termPlanCache=plan;return plan;
+}
+let termShown='',termLoop=0;
+const termReduced=matchMedia('(prefers-reduced-motion: reduce)');
+// Draws the terminal for this moment. Runs every animation frame while the note is up, and also
+// from the clock tick, so it still fills if the browser pauses animation frames.
+function termUpdate(){
+  const box=document.getElementById('rw-term');
+  if(!box||!state?.attack||!state.attackStart)return false;
+  const e=serverNow()-state.attackStart,plan=termPlan(),rows=[];let typing=false;
+  for(const l of plan){
+    if(l.start>e)break;
+    let s='',last=-1e9;
+    if(e>=l.end||termReduced.matches)s=l.ev[l.ev.length-1].s;
+    else for(const k of l.ev){if(l.start+k.t>e)break;s=k.s;last=l.start+k.t;}
+    if(e-last<450)typing=true;
+    rows.push(s);
+  }
+  const keep=rows.slice(-TERM_ROWS),html=(keep.length?keep:['']).map((x,i,a)=>'<div class="rw-line">'+esc(x)+(i===a.length-1?'<i class="rw-caret"></i>':'')+'</div>').join('');
+  const sig=rows.length+'|'+html+'|'+typing;
+  if(sig!==termShown){
+    const grew=termShown&&rows.length>+termShown.split('|')[0];
+    const inner=box.firstElementChild;inner.innerHTML=html;
+    box.classList.toggle('typing',typing);
+    if(grew){inner.classList.remove('shift');void inner.offsetWidth;inner.classList.add('shift');}
+    termShown=sig;
+  }
+  return true;
+}
+function termTick(){termLoop=0;if(termUpdate())termLoop=requestAnimationFrame(termTick);}
+function startTerm(){
+  const box=document.getElementById('rw-term');
+  if(!box){termShown='';return;}
+  if(!box.firstElementChild.childElementCount)termShown='';
+  termUpdate();
+  if(!termLoop)termLoop=requestAnimationFrame(termTick);
+}
 function ransom(){
   return '<section class="rw'+(role==='station'?' rw-full':'')+'" role="alert" aria-label="Production system locked by ransomware (training drill)">'+
     '<header class="rw-bar"><span class="rw-brand">KILNLOCK</span><span class="rw-id">ID '+esc(ransomId())+'</span></header>'+
     '<div class="rw-body"><div class="rw-main">'+
-      '<p class="rw-kicker">hello tiger motors<i class="rw-caret" aria-hidden="true"></i></p>'+
+      '<div class="rw-term" id="rw-term" aria-hidden="true"><div class="rw-term-in"></div></div>'+
       '<h1 class="rw-title">YOUR NETWORK HAS BEEN BREACHED</h1>'+
       '<p>Your production system, ERP and backups are encrypted. Nothing on this line works without our decryptor. Your files are not damaged, only locked.</p>'+
       '<p>Before encryption we downloaded <b>418 GB</b> of your data: engineering drawings, supplier contracts, payroll, customer orders. If you ignore us, all of it goes on our blog.</p>'+
@@ -336,7 +421,7 @@ function render(){
       (app.querySelector('.build-details')?.innerText||app.querySelector('.empty-work h3, .batch-wait-label')?.innerText||'').replace(/\s+/g,' ').trim());
   }
   renderedScheduleState=scheduleState;
-  updateNextButton();updateActionButtons();updateTaktTimer();updateRansomTimer();
+  updateNextButton();updateActionButtons();updateTaktTimer();updateRansomTimer();startTerm();
   if(refit){refit=false;fitStation();fitRansom();}
 }
 // Short laptop/desktop windows: when the left column (model, counter, timer) does not fit next to

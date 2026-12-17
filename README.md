@@ -473,6 +473,10 @@ test `tests/physical-kanban.sql`). The over-takt message on every station now sa
   from the run, "your network has been breached" (production system, ERP and backups encrypted), 418 GB stolen-data threat, $100,000 in Monero
   (XMR), Tor contact steps and a 72-hour countdown that ticks in sync on every
   screen, plus the usual "do not" rules. The Tor address is fake (it fails Tor's checksum).
+  Above the headline the attacker "types" live: "hello tiger motors", then a new line every 7-16 s
+  ("your line just stopped. that was us", ...) and short pings later; older lines scroll up and fade.
+  Timing is human (uneven keystrokes, pauses, typos that get backspaced) and is worked out from the
+  drill's start time, so every screen types the same thing at the same moment (`termPlan()` in render.js).
   The note uses the VT323 terminal font, self-hosted in `assets/fonts` (SIL Open Font License 1.1,
   Copyright 2011 The VT323 Project Authors; licence in `assets/fonts/VT323-OFL.txt`). The instructor sees the same
   note inside the station tab, so the tabs stay usable. Pause still shows the paused screen.
