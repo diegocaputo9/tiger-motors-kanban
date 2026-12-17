@@ -23,7 +23,7 @@ const TERM_LINES=['hello tiger motors','your line just stopped. that was us','ev
   'we can see all your stations.....we have access to your labs cameras','backups? we deleted them last week','your drawings are already on our server',
   'your customers will not get their cars','talk to us before the timer runs out','we did this to bigger companies than you',
   'we are patient. are you?','the price only goes up from here'];
-const TERM_PINGS=['still waiting','tick tock','does your plant manager know yet?','...','we are not going anywhere','clock is running'];
+const TERM_PINGS=['still waiting','tick tock','HAHAHAHAHA','does your plant manager know yet?','...','we are not going anywhere','clock is running'];
 const TERM_ROWS=4;
 const KEY_ROWS=['qwertyuiop','asdfghjkl','zxcvbnm'];
 function nearKey(ch,rnd){
@@ -61,7 +61,9 @@ function termPlan(){
   const rnd=seededRandom(h),plan=[];let t=1600;               // the note appears, then the typing starts
   const add=(text,gap)=>{const ev=typeLine(text,rnd);plan.push({start:t,ev,end:t+ev[ev.length-1].t});t=plan[plan.length-1].end+gap;};
   TERM_LINES.forEach((x,i)=>add(x,i===0?2500+rnd()*1500:6500+rnd()*9500));
-  for(let i=0;t<3*3600000&&i<400;i++)add(TERM_PINGS[Math.floor(rnd()*TERM_PINGS.length)],35000+rnd()*40000);
+  // The first pings are always tick tock, the laugh and still waiting (in a random order); then random.
+  const first=['tick tock','HAHAHAHAHA','still waiting'].sort(()=>rnd()-.5);
+  for(let i=0;t<3*3600000&&i<400;i++)add(i<first.length?first[i]:TERM_PINGS[Math.floor(rnd()*TERM_PINGS.length)],35000+rnd()*40000);
   termPlanKey=key;termPlanCache=plan;return plan;
 }
 let termShown='',termLoop=0;
